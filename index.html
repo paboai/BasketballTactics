@@ -329,6 +329,8 @@ body.viewerMode>header,body.viewerMode>main{display:none!important}
       <button id="addB">＋ <span id="addBLabel">Verteidigung</span></button>
     </div>
     <div class="field"><label><input type="checkbox" id="showDef"> Verteidigung anzeigen</label></div>
+    <div class="field"><label title="Verteidiger ohne eigenen Laufweg folgen dem Angreifer mit derselben Nummer (zwischen Mann und Korb)"><input type="checkbox" id="autoDef"> Verteidiger folgen ihrem Gegenspieler (gleiche Nr.)</label></div>
+    <div class="field" id="blockDelayRow"><span title="Läuft ein folgender Verteidiger in einen anderen Angreifer (z. B. Block), bleibt er so lange stehen">Verzögerung bei Block / Kollision (s)</span><input type="number" id="blockDelay" min="0" max="3" step="0.1"></div>
     <div class="field"><span>Beschriftung</span><select id="labelMode"><option value="num">Nur Nummer</option><option value="short">Nummer + Kürzel</option><option value="full">Nummer + voller Name</option></select></div>
     <details id="rosterBox">
       <summary>👥 Namen zuordnen (Nummer → Name)</summary>
@@ -487,14 +489,14 @@ function defaultPlay(){
   off.forEach((p,i)=>{const id='p'+(++k);const b=[7.5,1.575],v=[p[0]-b[0],p[1]-b[1]],l=Math.hypot(v[0],v[1]),f=(l-1.4)/l;
     players.push({id,team:'B',num:i+1});pos[id]=[r2(b[0]+v[0]*f),r2(b[1]+v[1]*f)];});
   return {v:1,name:'Neuer Spielzug',court:'half',colors:{A:'#2563eb',B:'#dc2626'},teams:{A:'Angriff',B:'Verteidigung'},
-    showDefense:true,trails:1,pause:0.4,smooth:2,labelMode:'full',roster:loadDefaultRoster(),seq:1,pseq:k,players,root:'n0',
+    showDefense:true,trails:1,pause:0.4,smooth:2,labelMode:'full',autoDef:false,blockDelay:0.8,roster:loadDefaultRoster(),seq:1,pseq:k,players,root:'n0',
     nodes:{n0:{id:'n0',parent:null,children:[],active:0,name:'',note:'',positions:pos,ball:'p1',paths:{},events:[]}}};
 }
 function normalize(p){
   const d=defaultPlay();
   p.colors=Object.assign({},d.colors,p.colors||{}); p.teams=Object.assign({},d.teams,p.teams||{});
   p.roster=fixRoster(p.roster);if(p.labelMode==='both')p.labelMode='full';else if(p.labelMode==='name')p.labelMode='short';
-  for(const k of ['name','court','showDefense','trails','pause','smooth','labelMode','seq','pseq']) if(p[k]==null) p[k]=d[k];
+  for(const k of ['name','court','showDefense','trails','pause','smooth','labelMode','seq','pseq','autoDef','blockDelay']) if(p[k]==null) p[k]=d[k];
   for(const id in p.nodes){const n=p.nodes[id];n.id=id;n.children=n.children||[];n.paths=n.paths||{};n.events=n.events||[];n.active=n.active||0;n.name=n.name||'';n.note=n.note||'';
     const hasPaths=Object.keys(n.paths).length>0;for(const pid in n.paths)if(n.paths[pid].ph==null)n.paths[pid].ph=0;
     for(const e of n.events){if(e.ph==null)e.ph=hasPaths?1:0;if(e.delay==null)e.delay=0;delete e.at;}}
@@ -564,7 +566,33 @@ function endState(id){const n=N(id);if(!n.parent)return startState(id);
   for(const pid in tl.start.pos){const it=tl.by[pid];pos[pid]=it?it.pts[it.pts.length-1].slice():tl.start.pos[pid].slice();}
   const r={pos,ball:tl.endHolder};cache.set(k,r);return r;}
 function frac(it,t){if(t<=it.t0)return 0;if(t>=it.t1)return 1;const u=(t-it.t0)/(it.t1-it.t0);return 0.4*u+0.6*(0.5-0.5*Math.cos(Math.PI*u));}
-function posAt(tl,pid,t){const it=tl.by[pid];if(!it)return tl.start.pos[pid];return polyAt(it.pts,it.cum,frac(it,t)*it.len);}
+function posAt(tl,pid,t){const it=tl.by[pid];if(!it)return tl.start.pos[pid];if(it.auto)return autoAt(it,t)[0];return polyAt(it.pts,it.cum,frac(it,t)*it.len);}
+// Automatisch folgende Verteidiger: Position und zurückgelegter Anteil zum Zeitpunkt t
+function autoAt(it,t){const T=it.sT,n=T.length-1;if(t<=T[0])return [it.pts[0].slice(),0];if(t>=T[n])return [it.pts[n].slice(),1];
+  let lo=1,hi=n;while(lo<hi){const m=(lo+hi)>>1;if(T[m]<t)lo=m+1;else hi=m;}const u=(t-T[lo-1])/((T[lo]-T[lo-1])||1),a=it.pts[lo-1],b=it.pts[lo];
+  return [[lerp(a[0],b[0],u),lerp(a[1],b[1],u)],it.len?lerp(it.cum[lo-1],it.cum[lo],u)/it.len:1];}
+function itFrac(it,t){return it.auto?autoAt(it,t)[1]:frac(it,t);}
+const DEF_SPEED=5.4, AUTO_DT=0.04;
+// Verteidiger ohne eigenen Laufweg folgen dem Angreifer mit gleicher Nummer (zwischen Mann und Korb).
+// Läuft ein Verteidiger in einen anderen Angreifer, wird er einmalig um play.blockDelay aufgehalten und geht dann außen herum.
+function autoDefense(tl,Tend){const s=tl.start,R=PR*2,bd=Math.max(0,+play.blockDelay||0),steps=Math.max(1,Math.ceil(Tend/AUTO_DT));
+  const atts=play.players.filter(p=>p.team==='A'&&s.pos[p.id]);
+  for(const d of play.players){if(d.team!=='B'||!s.pos[d.id]||tl.by[d.id])continue;const man=atts.find(a=>a.num===d.num);if(!man)continue;
+    let pos=s.pos[d.id].slice(),hold=0;const gap=clamp(dist(pos,s.pos[man.id]),0.7,2.5),used=new Set(),pts=[pos.slice()],sT=[0];
+    for(let k=1;k<=steps;k++){const t=Math.min(Tend,k*AUTO_DT),ap=posAt(tl,man.id,t),bk=nearestBasket(ap),vx=bk[0]-ap[0],vy=bk[1]-ap[1],vl=Math.hypot(vx,vy)||1,g=Math.min(gap,vl*0.8);
+      const target=[ap[0]+vx/vl*g,ap[1]+vy/vl*g];
+      if(hold>0)hold-=AUTO_DT;
+      else{let dx=target[0]-pos[0],dy=target[1]-pos[1];const dd=Math.hypot(dx,dy),mx=DEF_SPEED*AUTO_DT;if(dd>mx){dx*=mx/dd;dy*=mx/dd;}
+        let np=[pos[0]+dx,pos[1]+dy];
+        for(const o of atts){if(o.id===man.id)continue;const op=posAt(tl,o.id,t),od=dist(np,op);if(od>=R)continue;
+          if(!used.has(o.id)&&dd>0.05&&dist(pos,op)>=R-0.02&&bd>0){used.add(o.id);hold=bd;tl.blocks.push({def:d.id,by:o.id,t,pos:pos.slice()});np=pos.slice();break;}
+          const ux=(np[0]-op[0])/(od||1),uy=(np[1]-op[1])/(od||1);np=[op[0]+ux*R,op[1]+uy*R];
+          if(dist(np,pos)<mx*0.3&&dd>0.05){const sg=((-uy)*(target[0]-op[0])+ux*(target[1]-op[1]))>=0?1:-1;
+            np=[pos[0]-uy*mx*sg,pos[1]+ux*mx*sg];const o2=dist(np,op)||1;np=[op[0]+(np[0]-op[0])/o2*R,op[1]+(np[1]-op[1])/o2*R];}}
+        pos=np;}
+      pts.push(pos.slice());sT.push(t);}
+    const cum=cumLen(pts),len=cum[cum.length-1];if(len<0.05)continue;
+    const it={pid:d.id,pts,cum,len,t0:0,t1:Tend,int:1,screen:false,dribble:false,ph:-1,auto:true,sT,man:man.id};tl.items.push(it);tl.by[d.id]=it;}}
 
 function timeline(id){
   const key='t'+id;if(cache.has(key))return cache.get(key);
@@ -584,6 +612,7 @@ function timeline(id){
       holder=r.holder;lastTarget=r.lastTarget;tt=r.t1;pEnd=Math.max(pEnd,r.t1);});
     tl.phases.push({ph,t0:pStart,t1:pEnd});T=pEnd;
   }
+  tl.blocks=[];if(play.autoDef)autoDefense(tl,Math.max(T,0.4));
   tl.endHolder=holder;tl.total=Math.max(T,0.4)+(+play.pause||0);
   cache.set(key,tl);return tl;
 }
@@ -707,17 +736,23 @@ function drawShotMarkers(ctx,V,id,t,alpha){const tl=timeline(id);
 function drawStepGfx(ctx,V,id,t,alpha,ghost){const alpha0=alpha;
   const tl=timeline(id);setW(ctx,V);
   for(const it of tl.items){const p=P(it.pid);if(!p||!isVis(p))continue;const col=play.colors[p.team];
-    const me=!!focusPid&&it.pid===focusPid,fa=focusPid?(me?1:0.28):1;
+    const me=!!focusPid&&it.pid===focusPid,fa=(focusPid?(me?1:0.28):1)*(it.auto&&!me?0.6:1);
     if(me){ctx.save();ctx.shadowColor='rgba(250,204,21,.95)';ctx.shadowBlur=12*V.dpr;}
     if(t==null){strokePath(ctx,it,col,alpha*A_INT[it.int]*fa,1,!it.screen);if(it.screen)drawScreen(ctx,it,col,alpha*fa);
       const pl=ghost?[]:phaseList(N(id)),dl=+(N(id).paths[it.pid]||{}).delay||0;
       const lab=(pl.length>1?'Phase '+(pl.indexOf(it.ph)+1):'')+(dl>0?' +'+dl.toFixed(2).replace(/\.?0+$/,'')+' s':'');
-      if(!ghost&&lab)drawText(ctx,V,it.pts[0][0],it.pts[0][1]+PR+0.35,lab.trim(),Math.max(9,0.26*V.s),'#fff',{bg:'rgba(15,23,42,.75)',weight:600});
+      if(!ghost&&!it.auto&&lab)drawText(ctx,V,it.pts[0][0],it.pts[0][1]+PR+0.35,lab.trim(),Math.max(9,0.26*V.s),'#fff',{bg:'rgba(15,23,42,.75)',weight:600});
       setW(ctx,V);}
-    else{strokePath(ctx,it,col,0.22*fa,1,!it.screen);const f=frac(it,t);if(f>0)strokePath(ctx,it,col,A_INT[it.int]*fa,f,false);
+    else{strokePath(ctx,it,col,0.22*fa,1,!it.screen);const f=itFrac(it,t);if(f>0)strokePath(ctx,it,col,A_INT[it.int]*fa,f,false);
       if(it.screen&&t>=it.t1)drawScreen(ctx,it,col,fa);}
     if(me)ctx.restore();
   }
+  const bdl=+play.blockDelay||0;setW(ctx,V);
+  for(const b of tl.blocks||[]){const p=P(b.def);if(!p||!isVis(p))continue;
+    if(t==null){if(ghost)continue;ctx.save();ctx.globalAlpha=alpha*0.85;ctx.strokeStyle='#f97316';ctx.lineWidth=0.06;ctx.setLineDash([0.1,0.08]);
+      ctx.beginPath();ctx.arc(b.pos[0],b.pos[1],PR+0.18,0,Math.PI*2);ctx.stroke();ctx.restore();}
+    else if(t>=b.t&&t<=b.t+bdl){const q=posAt(tl,b.def,t);ctx.save();ctx.strokeStyle='#f97316';ctx.lineWidth=0.11;ctx.globalAlpha=0.95;
+      ctx.beginPath();ctx.arc(q[0],q[1],PR+0.22,0,Math.PI*2);ctx.stroke();ctx.restore();}}
   for(const e0 of tl.evs){const e=e0;if(e.invalid)continue;if(t!=null&&t<e.t0)continue;const done=t==null||t>=e.t1;
     const alpha=alpha0*(focusPid?((e.from===focusPid||e.to===focusPid)?1:0.3):1);
     if(e.type==='pass'){const a=posAt(tl,e.from,e.t0);let b;if(done)b=posAt(tl,e.to,e.t1);else{const bl=ballAt(tl,t);b=[bl.x,bl.y];}drawPass(ctx,a,b,alpha,done);}
@@ -1129,7 +1164,7 @@ $('#actList').addEventListener('dragover',e=>{if(!dragKey)return;const t=dropTar
 $('#actList').addEventListener('drop',e=>{if(!dragKey)return;const t=dropTarget(e);if(!t)return;e.preventDefault();const k=dragKey;dragKey=null;
   document.body.classList.remove('dragging');
   if(t.classList.contains('gap'))dropAct(k,{gap:+t.dataset.gap});else dropAct(k,{ph:+t.dataset.ph});});
-function renderSettings(){$('#court').value=play.court;$('#colA').value=play.colors.A;$('#colB').value=play.colors.B;
+function renderSettings(){$('#autoDef').checked=!!play.autoDef;if(document.activeElement!==$('#blockDelay'))$('#blockDelay').value=play.blockDelay??0.8;$('#blockDelayRow').style.opacity=play.autoDef?1:0.45;$('#court').value=play.court;$('#colA').value=play.colors.A;$('#colB').value=play.colors.B;
   if(document.activeElement!==$('#nameA'))$('#nameA').value=play.teams.A;if(document.activeElement!==$('#nameB'))$('#nameB').value=play.teams.B;
   $('#addALabel').textContent=play.teams.A;$('#addBLabel').textContent=play.teams.B;
   $('#labelMode').value=play.labelMode||'num';renderRoster();
@@ -1157,6 +1192,8 @@ $('#pbSlider').oninput=e=>{pb.playing=false;playView=true;pb.T=+e.target.value;r
 $('#pbSpeed').onchange=e=>{pb.speed=+e.target.value;};
 $('#addA').onclick=()=>addPlayer('A');$('#addB').onclick=()=>addPlayer('B');
 $('#showDef').onchange=e=>{pushUndo();play.showDefense=e.target.checked;changed();};
+$('#autoDef').onchange=e=>{pushUndo();play.autoDef=e.target.checked;changed();toast(play.autoDef?'Verteidiger folgen jetzt automatisch ihrem Gegenspieler':'Automatisches Folgen aus');};
+$('#blockDelay').onchange=e=>{pushUndo();play.blockDelay=clamp(+e.target.value||0,0,3);changed();};
 $('#court').onchange=e=>{pushUndo();play.court=e.target.value;cache.clear();resize();changed();};
 $('#colA').oninput=e=>{play.colors.A=e.target.value;save();renderAll();};
 $('#colB').oninput=e=>{play.colors.B=e.target.value;save();renderAll();};
@@ -1205,7 +1242,7 @@ $('#fileIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new Fil
   r.readAsText(f);e.target.value='';};
 function switchPlay(i){save();book.cur=clamp(i,0,book.plays.length-1);play=book.plays[book.cur];applySettings(play,book.settings);
   undoStack=[];redoStack=[];sel={node:play.root,pid:null};popPid=null;stopPlay();playView=false;cache.clear();save();resize();renderAll();}
-function addPlay(){save();const p=defaultPlay();applySettings(p,book.settings);p.name='Spielzug '+(book.plays.length+1);book.plays.push(p);switchPlay(book.plays.length-1);toast('Neuer Play angelegt');}
+function addPlay(){save();const p=defaultPlay();applySettings(p,book.settings);p.name='Spielzug '+(book.plays.length+1);p.autoDef=!!play.autoDef;p.blockDelay=play.blockDelay;book.plays.push(p);switchPlay(book.plays.length-1);toast('Neuer Play angelegt');}
 function dupPlay(){save();const p=deep(play);p.name=(play.name||'Spielzug')+' (Kopie)';book.plays.splice(book.cur+1,0,p);switchPlay(book.cur+1);toast('Play dupliziert');}
 async function delPlay(){if(!await askConfirm(`Play „${play.name||'Spielzug'}“ löschen? Das kann nicht rückgängig gemacht werden.`,'Löschen'))return;
   book.plays.splice(book.cur,1);if(!book.plays.length){const p=defaultPlay();applySettings(p,book.settings);book.plays.push(p);}
@@ -1296,12 +1333,15 @@ function branchName(path){const alts=path.slice(1).filter(id=>N(N(id).parent).ch
 function vFocus(){if(!vw.me||!play)return null;const [t,num]=vw.me.split(':');const p=play.players.find(q=>q.team===t&&q.num===+num);return p&&isVis(p)?p.id:null;}
 function pn(pid){const p=P(pid);if(!p)return '?';const nm=nameOf(p);return '#'+p.num+(nm?' '+nm:'');}
 function tasksFor(id,pid){const n=N(id);if(!n.parent||!pid)return [];const tl=timeline(id),out=[],it=tl.by[pid];
-  if(it){let s=(it.dribble?'Dribbeln':'Laufen')+' – '+INT_NAME[it.int];if(it.screen)s+=', am Ende Block stellen';out.push({ic:it.dribble?'〰':'➜',txt:s,t:it.t0});}
+  if(it){let s=it.auto?'Gegenspieler '+pn(it.man)+' folgen':(it.dribble?'Dribbeln':'Laufen')+' – '+INT_NAME[it.int];if(it.screen)s+=', am Ende Block stellen';out.push({ic:it.dribble?'〰':'➜',txt:s,t:it.t0});}
   for(const e of tl.evs){if(e.invalid)continue;
     if(e.type==='pass'&&e.from===pid)out.push({ic:'➚',txt:'Pass an '+pn(e.to),t:e.t0});
     else if(e.type==='pass'&&e.to===pid)out.push({ic:'⇠',txt:'Pass von '+pn(e.from)+' fangen',t:e.t0});
     else if(e.type==='shot'&&e.from===pid)out.push({ic:'★',txt:'Abschluss: '+e.kind,t:e.t0});
     else if(e.type==='give'&&e.to===pid)out.push({ic:'●',txt:'Ball aufnehmen (z. B. Rebound)',t:e.t0});}
+  const bdl=+play.blockDelay||0;
+  for(const b of tl.blocks||[]){if(b.def===pid)out.push({ic:'⛔',txt:`Vom Block von ${pn(b.by)} aufgehalten (+${bdl.toFixed(1)} s)`,t:b.t});
+    else if(b.by===pid)out.push({ic:'🧱',txt:`Dein Block hält ${pn(b.def)} auf`,t:b.t});}
   return out.sort((a,b)=>a.t-b.t);}
 function vResize(){const r=$('#vWrap').getBoundingClientRect(),dpr=window.devicePixelRatio||1;
   vcv.width=Math.max(1,Math.round(r.width*dpr));vcv.height=Math.max(1,Math.round(r.height*dpr));

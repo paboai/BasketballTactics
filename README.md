@@ -45,6 +45,12 @@ Eine einzelne HTML-Seite (ohne Installation, ohne Server), mit der man Basketbal
 * **Pass, Abschluss, Ball geben** (z. B. Rebound). Abschluss-Arten: Wurf, Dreier, Korbleger, Dunk, Floater, Freiwurf; markiert mit Stern, Wurfbogen und Ring am Korb.
 * **Kurven glätten:** Aus, Leicht, Mittel, Stark. Nicht zerstörend: die Rohlinie bleibt gespeichert.
 
+### Verteidigung: automatisch folgen und Blocks
+
+* Option „Verteidiger folgen ihrem Gegenspieler (gleiche Nr.)“ (rechts unter „Spieler“, pro Play): Jeder Verteidiger ohne eigenen gezeichneten Laufweg folgt in jedem Step dem Angreifer mit derselben Nummer und bleibt dabei zwischen ihm und dem Korb (Abstand wie in der Startaufstellung, max. 2,5 m). Verteidiger laufen mit 5,4 m/s, also etwas langsamer als ein Sprint. Ein gezeichneter Laufweg hat immer Vorrang.
+* Blocks: Läuft ein folgender Verteidiger in einen anderen Angreifer (z. B. einen Block), bleibt er einmalig für die eingestellte „Verzögerung bei Block / Kollision“ stehen (Standard 0,8 s) und geht danach außen herum. Die Stelle wird orange markiert; ist der Step zu Ende, holt er im nächsten Step weiter auf.
+* In der Spieleransicht erscheinen dazu Aufgaben wie „Gegenspieler #1 folgen“, „Vom Block von #2 aufgehalten (+0.8 s)“ bzw. „Dein Block hält #1 auf“.
+
 ### Phasen: gleichzeitig oder nacheinander
 
 * Jeder Step besteht aus Phasen. Aktionen einer Phase laufen gleichzeitig, Phasen laufen nacheinander. Mehrere Ballaktionen in einer Phase laufen innerhalb der Phase nacheinander.
