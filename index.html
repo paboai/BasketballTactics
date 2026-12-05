@@ -142,7 +142,38 @@ body.simple #actList .actRow,body.simple #actList .handle,body.simple #actList [
 #pop .seg button:first-child{border-radius:7px 0 0 7px;margin-left:0}
 #pop .seg button:last-child{border-radius:0 7px 7px 0}
 #pop .note{font-size:12px;color:var(--muted)}
+/* Playbook-Liste */
+.plist{display:flex;flex-direction:column;gap:2px;margin-top:6px;max-height:34vh;overflow:auto}
+.plist .node .pnum{color:var(--muted);font-size:11px;width:18px;text-align:right}
+/* Spieleransicht */
+#viewer{display:flex;flex-direction:column;min-height:0;height:100%}
+body.viewerMode{grid-template-rows:1fr}
+body.viewerMode>header,body.viewerMode>main{display:none!important}
+.vTop{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.vBook{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.vMain{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 320px;min-height:0}
+.vStage{display:flex;flex-direction:column;min-width:0;min-height:0}
+.vSel{display:flex;gap:6px;padding:7px 10px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.vSel select{flex:1 1 150px;min-width:0;padding:7px 8px;font-size:14px}
+#vMe{border-color:#ca8a04}
+#vWrap{flex:1;position:relative;min-height:0;overflow:hidden}
+#vcv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+#vBadge{position:absolute;left:10px;top:8px;background:rgba(10,14,20,.8);padding:5px 10px;border-radius:7px;font-weight:600;pointer-events:none}
+#vEmpty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;background:rgba(16,20,27,.94);z-index:2}
+#vEmpty.drop{outline:3px dashed var(--acc);outline-offset:-12px}
+#vEmpty h2{margin:0;font-size:20px}
+.vSide{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:12px;min-height:0}
+.vnote{background:rgba(59,130,246,.12);border:1px solid #2f4f80;border-radius:8px;padding:7px 9px;margin-bottom:8px;white-space:pre-wrap}
+.task{display:flex;gap:8px;align-items:flex-start;padding:7px 9px;border-radius:8px;background:var(--panel2);margin-bottom:6px;border-left:3px solid #facc15}
+.task .tt{color:var(--muted);font-size:12px;white-space:nowrap}
+.vstep{padding:6px 8px;border-radius:6px;cursor:pointer;display:flex;gap:8px;align-items:center}
+.vstep:hover{background:var(--panel2)}
+.vstep.cur{background:var(--acc2);color:#fff}
+.vstep .cnt{margin-left:auto;font-size:11px;color:#facc15;white-space:nowrap}
+.vstep.cur .cnt{color:#fff}
+#vSlider{width:100%;accent-color:var(--acc)}
 @media (max-width:1400px){main{grid-template-columns:240px 1fr 280px}}
+@media (max-width:900px){.vMain{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.vSide{border-left:0;border-top:1px solid var(--line);max-height:30vh}}
 @media (max-width:1100px){
   main{grid-template-columns:1fr}
   aside{position:fixed;top:0;bottom:0;z-index:30;width:min(330px,88vw);transition:transform .2s ease;box-shadow:0 0 34px rgba(0,0,0,.6)}
@@ -155,7 +186,10 @@ body.simple #actList .actRow,body.simple #actList .handle,body.simple #actList [
 @media (max-width:700px){
   body{height:100dvh}
   header{gap:4px;padding:6px}
-  header .lbl,.logo{display:none}
+  header .lbl,.logo,.wideOnly,.vTop .lbl{display:none!important}
+  .vTop{padding:6px;gap:4px}
+  #vSpeed{display:none}
+  .vSel{padding:5px 6px;gap:4px}.vSel select{flex-basis:30%;font-size:13px;padding:6px}
   #playName{min-width:0;width:0;flex:1;font-size:14px;padding:4px 6px}
   header .spacer{display:none}
   button,.btn{padding:7px 9px}
@@ -180,16 +214,31 @@ body.simple #actList .actRow,body.simple #actList .handle,body.simple #actList [
   <span class="logo">🏀 Playbook</span>
   <input id="playName" title="Name des Spielzugs">
   <span class="spacer"></span>
-  <button id="bNew" title="Neuen Spielzug anlegen">＋<span class="lbl"> Neu</span></button>
-  <button id="bImport" title="Spielzug aus JSON-Datei laden">⤒<span class="lbl"> Import</span></button>
-  <button id="bExport" title="Spielzug inkl. aller Alternativen als JSON speichern">⤓<span class="lbl"> Export</span></button>
+  <button id="bNew" title="Neuen Play zum Playbook hinzufügen">＋<span class="lbl"> Play</span></button>
+  <button id="bImport" class="wideOnly" title="Playbook oder Play aus JSON-Datei laden">⤒<span class="lbl"> Import</span></button>
+  <button id="bExport" class="wideOnly" title="Ganzes Playbook (alle Plays + Namen/Einstellungen) als JSON speichern">⤓<span class="lbl"> Export</span></button>
   <button id="bVideo" class="primary" title="Aktuellen Ablauf als Video aufnehmen">🎬<span class="lbl"> Video</span></button>
+  <button id="bViewer" title="Spieleransicht: Plays nur anschauen, eigene Position hervorheben">👁<span class="lbl"> Spieleransicht</span></button>
   <button id="bRight" class="narrowOnly" title="Spieler &amp; Einstellungen">⚙</button>
   <input type="file" id="fileIn" accept=".json,application/json" class="hidden">
 </header>
 <main>
   <aside class="left">
     <div class="narrowOnly asideTop"><button data-close>✕ Schließen</button></div>
+    <h3>Playbook</h3>
+    <input id="bookName" class="full" placeholder="Name des Playbooks" title="Name des Playbooks (wird beim Export als Dateiname verwendet)">
+    <div id="plays" class="plist"></div>
+    <div class="btnRow">
+      <button id="pAdd" title="Neuen Play anlegen">＋ Play</button>
+      <button id="pDup" title="Aktuellen Play duplizieren">⧉</button>
+      <button id="pUp" title="Play nach oben">↑</button>
+      <button id="pDown" title="Play nach unten">↓</button>
+      <button id="pDel" class="danger" title="Aktuellen Play löschen">🗑</button>
+    </div>
+    <div class="btnRow">
+      <button id="bImport2" title="Playbook oder Play aus JSON-Datei laden">⤒ Import</button>
+      <button id="bExport2" title="Ganzes Playbook als JSON speichern">⤓ Export</button>
+    </div>
     <h3>Ablauf (Steps &amp; Alternativen)</h3>
     <div id="tree"></div>
     <div class="btnCol">
@@ -322,6 +371,52 @@ body.simple #actList .actRow,body.simple #actList .handle,body.simple #actList [
   <div id="backdrop"></div>
 </main>
 
+<div id="viewer" class="hidden">
+  <div class="vTop">
+    <span class="logo">🏀 Spieleransicht</span>
+    <span id="vBookName" class="vBook"></span>
+    <span class="spacer"></span>
+    <button id="vLoad" title="Playbook-Datei (JSON) vom Trainer laden">⤒<span class="lbl"> Playbook laden</span></button>
+    <button id="vEditor" title="Zurück zum Editor">✎<span class="lbl"> Editor</span></button>
+    <input type="file" id="vFile" accept=".json,application/json" class="hidden">
+  </div>
+  <div class="vMain">
+    <div class="vStage">
+      <div class="vSel">
+        <select id="vPlay" title="Play"></select>
+        <select id="vBranch" title="Variante (Alternativen)"></select>
+        <select id="vMe" title="Deine Position – deine Laufwege und Aktionen werden hervorgehoben"></select>
+      </div>
+      <div id="vWrap">
+        <canvas id="vcv"></canvas>
+        <div id="vBadge"></div>
+        <div id="vEmpty">
+          <h2>🏀 Playbook ansehen</h2>
+          <div class="muted">Lade die Playbook-Datei (JSON), die du von deinem Trainer bekommen hast.</div>
+          <button id="vLoad2" class="primary">⤒ Playbook-Datei laden</button>
+          <div class="muted small">oder Datei hierher ziehen</div>
+          <button id="vFromEditor" class="hidden">Playbook aus dem Editor anzeigen</button>
+        </div>
+      </div>
+      <div class="playbar">
+        <button id="vFirst" title="Zum Anfang">⏮</button>
+        <button id="vPrev" title="Einen Step zurück (←)">◀</button>
+        <button id="vPlayBtn" class="primary" title="Ganzen Ablauf abspielen (Leertaste)">▶ Abspielen</button>
+        <button id="vNext" title="Nächsten Step abspielen (→)">▶❙ Step</button>
+        <button id="vRepeat" title="Aktuellen Step wiederholen">⟲</button>
+        <div class="sliderWrap"><input type="range" id="vSlider" min="0" max="1" step="0.01" value="0"></div>
+        <span id="vTime" class="muted small" style="font-variant-numeric:tabular-nums">0.0 / 0.0 s</span>
+        <select id="vSpeed" title="Geschwindigkeit"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option></select>
+      </div>
+    </div>
+    <div class="vSide">
+      <h3 id="vStepTitle">Dieser Step</h3>
+      <div id="vTasks"></div>
+      <h3>Ablauf</h3>
+      <div id="vSteps"></div>
+    </div>
+  </div>
+</div>
 <div id="videoModal" class="modal hidden">
   <div class="box">
     <div>
@@ -346,7 +441,7 @@ body.simple #actList .actRow,body.simple #actList .handle,body.simple #actList [
 <div id="confirmModal" class="modal hidden">
   <div class="box" style="display:block;width:min(420px,92vw)">
     <div id="cfMsg" style="font-size:14px;margin-bottom:16px"></div>
-    <div class="btnRow" style="justify-content:flex-end"><button id="cfCancel">Abbrechen</button><button id="cfOk" class="primary">OK</button></div>
+    <div class="btnRow" id="cfBtns" style="justify-content:flex-end"></div>
   </div>
 </div>
 <div id="toast"></div>
@@ -378,7 +473,8 @@ const r2=v=>Math.round(v*100)/100;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ================= Zustand ================= */
-let play, sel={node:null,pid:null}, tool='move';
+let play, book, sel={node:null,pid:null}, tool='move';
+let focusPid=null, viewerMode=false;
 let defInt=2, defScreen=false, defShot='Wurf', newMode='auto';
 let undoStack=[], redoStack=[], cache=new Map();
 let drag=null, playView=false;
@@ -405,6 +501,26 @@ function normalize(p){
   const root=p.nodes[p.root]; root.positions=root.positions||{};
   return p;
 }
+/* ================= Playbook (mehrere Plays + gemeinsame Einstellungen) ================= */
+const BOOK_STORE='bbt-playbook-v1';
+const SHARED=['roster','colors','teams','labelMode'];
+const deep=o=>JSON.parse(JSON.stringify(o));
+function pickSettings(p){const s={};for(const k of SHARED)s[k]=deep(p[k]);return s;}
+function applySettings(p,s){if(!s)return;for(const k of SHARED)if(s[k]!=null)p[k]=deep(s[k]);
+  const d=defaultPlay();p.colors=Object.assign({},d.colors,p.colors);p.teams=Object.assign({},d.teams,p.teams);p.roster=fixRoster(p.roster);p.labelMode=p.labelMode||'full';}
+function validPlay(o){return !!(o&&o.nodes&&o.root&&o.nodes[o.root]&&Array.isArray(o.players));}
+// Playbook-Datei (oder einzelnen Play) einlesen → {name,settings,plays}
+function parseBook(o){
+  if(o&&o.format==='bbt-playbook'&&Array.isArray(o.plays)){const plays=o.plays.filter(validPlay).map(normalize);if(!plays.length)throw new Error('leer');
+    const st=pickSettings(plays[0]);if(o.settings)for(const k of SHARED)if(o.settings[k]!=null)st[k]=o.settings[k];return {name:o.name||'Playbook',settings:st,plays};}
+  if(validPlay(o)){const p=normalize(o);return {name:p.name||'Playbook',settings:pickSettings(p),plays:[p]};}
+  throw new Error('Format');}
+function loadBook(){let b=null;try{b=JSON.parse(localStorage.getItem(BOOK_STORE));}catch(e){}
+  if(!b||!Array.isArray(b.plays)||!b.plays.filter(validPlay).length){let p=null;try{const s=localStorage.getItem(STORE);if(s)p=JSON.parse(s);}catch(e){}
+    b={name:'Mein Playbook',cur:0,settings:null,plays:[validPlay(p)?p:defaultPlay()]};}
+  b.plays=b.plays.filter(validPlay).map(normalize);b.cur=clamp(b.cur|0,0,b.plays.length-1);b.name=b.name||'Mein Playbook';
+  if(!b.settings)b.settings=pickSettings(b.plays[b.cur]);return b;}
+function allBranches(p){const out=[];const rec=(id,path)=>{const n=p.nodes[id],np=path.concat(id);if(!n.children.length)out.push(np);else n.children.forEach(c=>rec(c,np));};rec(p.root,[]);return out;}
 const N=id=>play.nodes[id];
 const P=pid=>play.players.find(p=>p.id===pid);
 const isVis=p=>p.team==='A'||play.showDefense;
@@ -581,24 +697,29 @@ function star(ctx,x,y,r){ctx.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/
 function drawShotMarkers(ctx,V,id,t,alpha){const tl=timeline(id);
   for(const e of tl.evs){if(e.type!=='shot'||e.invalid)continue;if(t!=null&&t<e.t0)continue;
     const p=P(e.from);if(p&&!isVis(p))continue;
-    setW(ctx,V);ctx.save();ctx.globalAlpha=alpha;star(ctx,e.src[0]+0.48,e.src[1]-0.5,0.3);
+    const a0=alpha*(focusPid&&e.from!==focusPid?0.4:1);
+    setW(ctx,V);ctx.save();ctx.globalAlpha=a0;star(ctx,e.src[0]+0.48,e.src[1]-0.5,0.3);
     if(t==null||t>=e.t1){ctx.strokeStyle='#f59e0b';ctx.lineWidth=0.07;ctx.beginPath();ctx.arc(e.target[0],e.target[1],0.5,0,Math.PI*2);ctx.stroke();
-      ctx.globalAlpha=alpha*0.5;ctx.beginPath();ctx.arc(e.target[0],e.target[1],0.75,0,Math.PI*2);ctx.stroke();}
+      ctx.globalAlpha=a0*0.5;ctx.beginPath();ctx.arc(e.target[0],e.target[1],0.75,0,Math.PI*2);ctx.stroke();}
     ctx.restore();
-    if(alpha>0.5)drawText(ctx,V,e.src[0]+0.48,e.src[1]-1.05,'Abschluss: '+e.kind,Math.max(10,0.3*V.s),'#fff',{bg:'rgba(124,45,18,.88)',weight:600});
+    if(a0>0.5)drawText(ctx,V,e.src[0]+0.48,e.src[1]-1.05,'Abschluss: '+e.kind,Math.max(10,0.3*V.s),'#fff',{bg:'rgba(124,45,18,.88)',weight:600});
   }}
-function drawStepGfx(ctx,V,id,t,alpha,ghost){
+function drawStepGfx(ctx,V,id,t,alpha,ghost){const alpha0=alpha;
   const tl=timeline(id);setW(ctx,V);
   for(const it of tl.items){const p=P(it.pid);if(!p||!isVis(p))continue;const col=play.colors[p.team];
-    if(t==null){strokePath(ctx,it,col,alpha*A_INT[it.int],1,!it.screen);if(it.screen)drawScreen(ctx,it,col,alpha);
+    const me=!!focusPid&&it.pid===focusPid,fa=focusPid?(me?1:0.28):1;
+    if(me){ctx.save();ctx.shadowColor='rgba(250,204,21,.95)';ctx.shadowBlur=12*V.dpr;}
+    if(t==null){strokePath(ctx,it,col,alpha*A_INT[it.int]*fa,1,!it.screen);if(it.screen)drawScreen(ctx,it,col,alpha*fa);
       const pl=ghost?[]:phaseList(N(id)),dl=+(N(id).paths[it.pid]||{}).delay||0;
       const lab=(pl.length>1?'Phase '+(pl.indexOf(it.ph)+1):'')+(dl>0?' +'+dl.toFixed(2).replace(/\.?0+$/,'')+' s':'');
       if(!ghost&&lab)drawText(ctx,V,it.pts[0][0],it.pts[0][1]+PR+0.35,lab.trim(),Math.max(9,0.26*V.s),'#fff',{bg:'rgba(15,23,42,.75)',weight:600});
       setW(ctx,V);}
-    else{strokePath(ctx,it,col,0.22,1,!it.screen);const f=frac(it,t);if(f>0)strokePath(ctx,it,col,A_INT[it.int],f,false);
-      if(it.screen&&t>=it.t1)drawScreen(ctx,it,col,1);}
+    else{strokePath(ctx,it,col,0.22*fa,1,!it.screen);const f=frac(it,t);if(f>0)strokePath(ctx,it,col,A_INT[it.int]*fa,f,false);
+      if(it.screen&&t>=it.t1)drawScreen(ctx,it,col,fa);}
+    if(me)ctx.restore();
   }
-  for(const e of tl.evs){if(e.invalid)continue;if(t!=null&&t<e.t0)continue;const done=t==null||t>=e.t1;
+  for(const e0 of tl.evs){const e=e0;if(e.invalid)continue;if(t!=null&&t<e.t0)continue;const done=t==null||t>=e.t1;
+    const alpha=alpha0*(focusPid?((e.from===focusPid||e.to===focusPid)?1:0.3):1);
     if(e.type==='pass'){const a=posAt(tl,e.from,e.t0);let b;if(done)b=posAt(tl,e.to,e.t1);else{const bl=ballAt(tl,t);b=[bl.x,bl.y];}drawPass(ctx,a,b,alpha,done);}
     else if(e.type==='shot'){drawShotLine(ctx,e,alpha,done?1:(t-e.t0)/(e.t1-e.t0));}
     else if(e.type==='give'){const b=posAt(tl,e.to,done?e.t1:t);ctx.save();ctx.globalAlpha=alpha*0.7;ctx.strokeStyle='#64748b';ctx.lineWidth=0.05;ctx.setLineDash([0.08,0.14]);
@@ -610,6 +731,7 @@ function drawPlayer(ctx,V,p,x,y,o){
   setW(ctx,V);const col=play.colors[p.team];
   ctx.save();ctx.globalAlpha=o.alpha??1;
   ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.arc(x+0.06,y+0.08,PR,0,Math.PI*2);ctx.fill();
+  if(o.me){ctx.save();ctx.globalAlpha=1;ctx.strokeStyle='#facc15';ctx.lineWidth=0.14;ctx.shadowColor='rgba(250,204,21,.9)';ctx.shadowBlur=10*V.dpr;ctx.beginPath();ctx.arc(x,y,PR+0.32,0,Math.PI*2);ctx.stroke();ctx.restore();}
   if(o.holder){ctx.strokeStyle='#f08a24';ctx.lineWidth=0.09;ctx.beginPath();ctx.arc(x,y,PR+0.13,0,Math.PI*2);ctx.stroke();}
   ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,PR,0,Math.PI*2);ctx.fill();
   ctx.lineWidth=0.06;ctx.strokeStyle='#fff';ctx.stroke();
@@ -638,7 +760,7 @@ function drawFrame(ctx,V,o){
     pos={};for(const pid in tl.start.pos)pos[pid]=posAt(tl,pid,t);ball=ballAt(tl,t);}
   const holder=ball&&ball.holder;
   for(const team of ['B','A'])for(const p of play.players){if(p.team!==team||!isVis(p))continue;const q=pos[p.id];if(!q)continue;
-    drawPlayer(ctx,V,p,q[0],q[1],{holder:holder===p.id,sel:o.selPid===p.id});}
+    drawPlayer(ctx,V,p,q[0],q[1],{holder:holder===p.id,sel:o.selPid===p.id,me:focusPid===p.id,alpha:focusPid&&focusPid!==p.id?0.72:1});}
   if(ball&&!(holder&&!isVis(P(holder))))drawBall(ctx,V,ball);
   if(n.parent)drawShotMarkers(ctx,V,o.id,o.mode==='play'?t:null,1);
 }
@@ -658,7 +780,7 @@ function resize(){const r=$('#canvasWrap').getBoundingClientRect(),dpr=window.de
   cv.width=Math.max(1,Math.round(r.width*dpr));cv.height=Math.max(1,Math.round(r.height*dpr));
   const sm=r.width<700;mainV=fitView(r.width,r.height,dpr,sm?34:44,sm?30:40);render();}
 let rq=false;
-function render(){if(rq)return;rq=true;requestAnimationFrame(()=>{rq=false;renderNow();});}
+function render(){if(rq||viewerMode)return;rq=true;requestAnimationFrame(()=>{rq=false;renderNow();});}
 function renderNow(){
   let shownId;
   if(playView){shownId=drawPlayAt(mctx,mainV,pb.T,branchTimes());}
@@ -679,12 +801,12 @@ function hintText(){const n=N(sel.node),root=!n.parent;
 }
 
 /* ================= Persistenz / Undo ================= */
-function save(){try{localStorage.setItem(STORE,JSON.stringify(play));}catch(e){}}
+function save(){if(viewerMode||!book)return;book.settings=pickSettings(play);try{localStorage.setItem(BOOK_STORE,JSON.stringify(book));}catch(e){}}
 function changed(){cache.clear();save();renderAll();}
 function pushUndo(){undoStack.push(JSON.stringify(play));if(undoStack.length>200)undoStack.shift();redoStack=[];}
 function fixSel(){if(!N(sel.node))sel.node=play.root;if(sel.pid&&!P(sel.pid))sel.pid=null;}
-function undo(){if(!undoStack.length)return;popPid=null;redoStack.push(JSON.stringify(play));play=JSON.parse(undoStack.pop());fixSel();stopPlay();playView=false;cache.clear();resize();changed();}
-function redo(){if(!redoStack.length)return;popPid=null;undoStack.push(JSON.stringify(play));play=JSON.parse(redoStack.pop());fixSel();stopPlay();playView=false;cache.clear();resize();changed();}
+function undo(){if(!undoStack.length)return;popPid=null;redoStack.push(JSON.stringify(play));play=book.plays[book.cur]=JSON.parse(undoStack.pop());fixSel();stopPlay();playView=false;cache.clear();resize();changed();}
+function redo(){if(!redoStack.length)return;popPid=null;undoStack.push(JSON.stringify(play));play=book.plays[book.cur]=JSON.parse(redoStack.pop());fixSel();stopPlay();playView=false;cache.clear();resize();changed();}
 let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600);}
 
 /* ================= Steps ================= */
@@ -839,7 +961,7 @@ $('#rosterSave').onclick=()=>{try{localStorage.setItem(ROSTER_STORE,JSON.stringi
 $('#rosterLoad').onclick=()=>{const r=loadDefaultRoster();if(!Object.keys(r.A).length&&!Object.keys(r.B).length){toast('Noch kein Standard-Kader gemerkt.');return;}
   pushUndo();play.roster=JSON.parse(JSON.stringify(r));changed();toast('Standard-Kader geladen');};
 $('#labelMode').onchange=e=>{play.labelMode=e.target.value;save();render();};
-function renderAll(){render();renderTree();renderSel();renderActions();renderToolbar();renderSettings();renderLeft();renderPop();}
+function renderAll(){if(viewerMode)return;renderPlays();render();renderTree();renderSel();renderActions();renderToolbar();renderSettings();renderLeft();renderPop();}
 
 /* ================= Aktions-Pop-up ================= */
 let popPid=null;
@@ -1028,7 +1150,7 @@ $('#bUndo').onclick=undo;$('#bRedo').onclick=redo;
 $('#bNext').onclick=newStep;$('#bAlt').onclick=()=>newAlt(false);$('#bDup').onclick=()=>newAlt(true);$('#bDel').onclick=deleteStep;
 $('#stepName').oninput=e=>{N(sel.node).name=e.target.value;save();renderTree();render();};
 $('#stepNote').oninput=e=>{N(sel.node).note=e.target.value;save();renderTree();};
-$('#playName').oninput=e=>{play.name=e.target.value;save();};
+$('#playName').oninput=e=>{play.name=e.target.value;save();renderPlays();};
 $('#pbFirst').onclick=()=>select(play.root);$('#pbPrev').onclick=stepPrev;$('#pbNext').onclick=stepNext;
 $('#pbPlay').onclick=togglePlay;$('#pbStep').onclick=playNextStep;$('#pbPreview').onclick=previewStep;
 $('#pbSlider').oninput=e=>{pb.playing=false;playView=true;pb.T=+e.target.value;renderAll();};
@@ -1059,20 +1181,43 @@ async function saveFile(name,data){
   const blob=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(blob);
   const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true;}
 // Eigener Bestätigungsdialog (confirm() ist im Artefakt-Viewer gesperrt)
-function askConfirm(msg,okLabel='OK'){return new Promise(res=>{const m=$('#confirmModal');$('#cfMsg').textContent=msg;$('#cfOk').textContent=okLabel;m.classList.remove('hidden');
-  const done=v=>{m.classList.add('hidden');$('#cfOk').onclick=$('#cfCancel').onclick=null;document.removeEventListener('keydown',key,true);res(v);};
-  const key=e=>{if(e.key==='Escape'){e.stopPropagation();done(false);}else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();done(true);}};
-  $('#cfOk').onclick=()=>done(true);$('#cfCancel').onclick=()=>done(false);document.addEventListener('keydown',key,true);$('#cfOk').focus();});}
-$('#bExport').onclick=async()=>{const ok=await saveFile(slug(play.name)+'.json',JSON.stringify(play,null,1));
-  if(ok)toast('Spielzug exportiert (inkl. aller Alternativen)');};
-$('#bImport').onclick=()=>$('#fileIn').click();
+function askChoice(msg,btns){return new Promise(res=>{const m=$('#confirmModal'),row=$('#cfBtns');$('#cfMsg').textContent=msg;row.innerHTML='';
+  const done=v=>{m.classList.add('hidden');document.removeEventListener('keydown',key,true);res(v);};
+  const key=e=>{if(e.key==='Escape'){e.stopPropagation();done(null);}else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();const p=btns.find(b=>b.primary);done(p?p.value:null);}};
+  for(const b of btns){const el=document.createElement('button');el.textContent=b.label;if(b.primary)el.className='primary';else if(b.danger)el.className='danger';el.onclick=()=>done(b.value);row.appendChild(el);}
+  m.classList.remove('hidden');document.addEventListener('keydown',key,true);const f=row.querySelector('.primary');if(f)f.focus();});}
+function askConfirm(msg,okLabel='OK'){return askChoice(msg,[{label:'Abbrechen',value:false},{label:okLabel,value:true,primary:true}]).then(v=>!!v);}
+function bookExport(){save();return {format:'bbt-playbook',v:2,name:book.name,exported:new Date().toISOString(),settings:book.settings,plays:book.plays};}
+async function doExport(){const ok=await saveFile(slug(book.name)+'.json',JSON.stringify(bookExport(),null,1));
+  if(ok)toast(`Playbook exportiert: ${book.plays.length} Play${book.plays.length===1?'':'s'} inkl. Namen und Einstellungen`);}
+$('#bExport').onclick=doExport;$('#bExport2').onclick=doExport;
+$('#bImport').onclick=$('#bImport2').onclick=()=>$('#fileIn').click();
 $('#fileIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
-  r.onload=()=>{try{const o=JSON.parse(r.result);if(!o||!o.nodes||!o.root||!o.nodes[o.root]||!Array.isArray(o.players))throw new Error('Format');
-      pushUndo();play=normalize(o);sel={node:play.root,pid:null};stopPlay();playView=false;cache.clear();resize();changed();toast('„'+play.name+'“ importiert');}
-    catch(err){toast('Datei konnte nicht gelesen werden – ist das ein exportierter Spielzug (JSON)?');}};
+  r.onload=async()=>{let nb;try{nb=parseBook(JSON.parse(r.result));}catch(err){toast('Datei konnte nicht gelesen werden – ist das ein exportiertes Playbook (JSON)?');return;}
+    const n=nb.plays.length;
+    const c=await askChoice(`„${nb.name}“ enthält ${n} Play${n===1?'':'s'}. Zum aktuellen Playbook hinzufügen oder das aktuelle Playbook ersetzen?`,
+      [{label:'Abbrechen',value:null},{label:'Ersetzen',value:'rep',danger:true},{label:'Hinzufügen',value:'add',primary:true}]);
+    if(!c)return;save();
+    if(c==='rep')book={name:nb.name,cur:0,settings:nb.settings,plays:nb.plays};
+    else{const r0=book.settings.roster||{},empty=!Object.keys(r0.A||{}).length&&!Object.keys(r0.B||{}).length;if(empty)book.settings=nb.settings;
+      book.cur=book.plays.length;book.plays.push(...nb.plays);}
+    switchPlay(book.cur);toast(c==='rep'?`Playbook „${nb.name}“ geladen`:`${n} Play${n===1?'':'s'} hinzugefügt`);};
   r.readAsText(f);e.target.value='';};
-$('#bNew').onclick=async()=>{if(!await askConfirm('Neuen Spielzug anlegen? Der aktuelle wird ersetzt (vorher ggf. exportieren). Rückgängig mit Strg+Z möglich.','Neu anlegen'))return;
-  pushUndo();play=defaultPlay();sel={node:play.root,pid:null};stopPlay();playView=false;cache.clear();resize();changed();};
+function switchPlay(i){save();book.cur=clamp(i,0,book.plays.length-1);play=book.plays[book.cur];applySettings(play,book.settings);
+  undoStack=[];redoStack=[];sel={node:play.root,pid:null};popPid=null;stopPlay();playView=false;cache.clear();save();resize();renderAll();}
+function addPlay(){save();const p=defaultPlay();applySettings(p,book.settings);p.name='Spielzug '+(book.plays.length+1);book.plays.push(p);switchPlay(book.plays.length-1);toast('Neuer Play angelegt');}
+function dupPlay(){save();const p=deep(play);p.name=(play.name||'Spielzug')+' (Kopie)';book.plays.splice(book.cur+1,0,p);switchPlay(book.cur+1);toast('Play dupliziert');}
+async function delPlay(){if(!await askConfirm(`Play „${play.name||'Spielzug'}“ löschen? Das kann nicht rückgängig gemacht werden.`,'Löschen'))return;
+  book.plays.splice(book.cur,1);if(!book.plays.length){const p=defaultPlay();applySettings(p,book.settings);book.plays.push(p);}
+  book.cur=Math.min(book.cur,book.plays.length-1);play=book.plays[book.cur];switchPlay(book.cur);}
+function movePlay(d){const j=book.cur+d;if(j<0||j>=book.plays.length)return;const a=book.plays;[a[book.cur],a[j]]=[a[j],a[book.cur]];book.cur=j;save();renderPlays();}
+function renderPlays(){const el=$('#plays');if(!el||!book)return;
+  el.innerHTML=book.plays.map((p,i)=>`<div class="node${i===book.cur?' sel':''}" data-play="${i}"><span class="pnum">${i+1}</span><span class="nlabel">${esc(p.name||'Spielzug')}</span><span class="nbadge" title="Steps">${Object.keys(p.nodes).length-1}</span></div>`).join('');
+  const bn=$('#bookName');if(document.activeElement!==bn)bn.value=book.name;
+  $('#pUp').disabled=book.cur===0;$('#pDown').disabled=book.cur===book.plays.length-1;}
+$('#plays').addEventListener('click',e=>{const r=e.target.closest('[data-play]');if(!r)return;const i=+r.dataset.play;if(i!==book.cur)switchPlay(i);if(narrow())drawer(null);});
+$('#bookName').oninput=e=>{book.name=e.target.value;save();};
+$('#bNew').onclick=$('#pAdd').onclick=addPlay;$('#pDup').onclick=dupPlay;$('#pDel').onclick=delPlay;$('#pUp').onclick=()=>movePlay(-1);$('#pDown').onclick=()=>movePlay(1);
 
 /* ================= Video-Export ================= */
 const vc=$('#vCanvas'),vctx=vc.getContext('2d');let vGeo=null,rec=null,recCancel=false,recUrl=null;
@@ -1127,9 +1272,109 @@ $('#vDl').onclick=async()=>{if(!vBlob)return;const ok=await saveFile(vBlob.name,
 $('#bVideo').onclick=openVideo;$('#vClose').onclick=closeVideo;$('#vStart').onclick=startRecording;
 for(const id of ['#vRes','#vText'])$(id).onchange=()=>{if(rec&&rec.state==='recording')return;setupVideo();drawVideoFrame(0,branchTimes());};
 
+/* ================= Spieleransicht ================= */
+const VIEW_STORE='bbt-viewer-v1';
+const vw={book:null,pi:0,me:'',branch:0,branches:[],T:0,playing:false,stopAt:0,last:0,speed:1,lastKey:''};
+const vcv=$('#vcv'),vx=vcv.getContext('2d');let vV={s:30,dpr:1,ox:0,oy:0};
+function vSave(){try{localStorage.setItem(VIEW_STORE,JSON.stringify({book:vw.book,pi:vw.pi,me:vw.me}));}catch(e){}}
+function vRestore(){try{const o=JSON.parse(localStorage.getItem(VIEW_STORE));if(o&&o.book){const b=parseBook({format:'bbt-playbook',...o.book});vw.book=b;vw.pi=o.pi|0;vw.me=o.me||'';}}catch(e){}}
+function vEditorHasContent(){return !!book&&book.plays.some(p=>Object.keys(p.nodes).length>1);}
+function vFromEditor(){save();vw.book=parseBook({format:'bbt-playbook',...deep({name:book.name,settings:book.settings,plays:book.plays})});vw.pi=book.cur;vSave();}
+function goViewer(){vFromEditor();try{location.hash='spieler';}catch(e){}if(!viewerMode)enterViewer();}
+function goEditor(){try{history.replaceState(null,'',location.pathname+location.search);}catch(e){try{location.hash='';}catch(e2){}}if(viewerMode)leaveViewer();}
+function applyRoute(){const want=location.hash==='#spieler';if(want&&!viewerMode)enterViewer();else if(!want&&viewerMode)leaveViewer();}
+function enterViewer(){stopPlay();playView=false;popPid=null;viewerMode=true;document.body.classList.add('viewerMode');document.body.classList.remove('showLeft','showRight');
+  $('#viewer').classList.remove('hidden');if(!vw.book)vRestore();$('#vFromEditor').classList.toggle('hidden',!vEditorHasContent());vSelectPlay(vw.pi);}
+function leaveViewer(){vw.playing=false;viewerMode=false;focusPid=null;document.body.classList.remove('viewerMode');$('#viewer').classList.add('hidden');
+  play=book.plays[book.cur];applySettings(play,book.settings);fixSel();cache.clear();resize();renderAll();}
+function vSelectPlay(i){const b=vw.book;if(!b){vRenderAll();return;}
+  vw.pi=clamp(i|0,0,b.plays.length-1);play=b.plays[vw.pi];applySettings(play,b.settings);cache.clear();
+  vw.branches=allBranches(play);const cur=branch().join();vw.branch=Math.max(0,vw.branches.findIndex(x=>x.join()===cur));vApplyBranch();
+  vw.T=0;vw.playing=false;vw.lastKey='';vSave();vRenderAll();vResize();}
+function vApplyBranch(){const path=vw.branches[vw.branch]||[play.root];for(let k=1;k<path.length;k++){const p=N(path[k-1]);p.active=p.children.indexOf(path[k]);}cache.clear();}
+function branchName(path){const alts=path.slice(1).filter(id=>N(N(id).parent).children.length>1).map(id=>fullLabel(id));return alts.length?alts.join(' · '):'Hauptablauf';}
+function vFocus(){if(!vw.me||!play)return null;const [t,num]=vw.me.split(':');const p=play.players.find(q=>q.team===t&&q.num===+num);return p&&isVis(p)?p.id:null;}
+function pn(pid){const p=P(pid);if(!p)return '?';const nm=nameOf(p);return '#'+p.num+(nm?' '+nm:'');}
+function tasksFor(id,pid){const n=N(id);if(!n.parent||!pid)return [];const tl=timeline(id),out=[],it=tl.by[pid];
+  if(it){let s=(it.dribble?'Dribbeln':'Laufen')+' – '+INT_NAME[it.int];if(it.screen)s+=', am Ende Block stellen';out.push({ic:it.dribble?'〰':'➜',txt:s,t:it.t0});}
+  for(const e of tl.evs){if(e.invalid)continue;
+    if(e.type==='pass'&&e.from===pid)out.push({ic:'➚',txt:'Pass an '+pn(e.to),t:e.t0});
+    else if(e.type==='pass'&&e.to===pid)out.push({ic:'⇠',txt:'Pass von '+pn(e.from)+' fangen',t:e.t0});
+    else if(e.type==='shot'&&e.from===pid)out.push({ic:'★',txt:'Abschluss: '+e.kind,t:e.t0});
+    else if(e.type==='give'&&e.to===pid)out.push({ic:'●',txt:'Ball aufnehmen (z. B. Rebound)',t:e.t0});}
+  return out.sort((a,b)=>a.t-b.t);}
+function vResize(){const r=$('#vWrap').getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+  vcv.width=Math.max(1,Math.round(r.width*dpr));vcv.height=Math.max(1,Math.round(r.height*dpr));
+  if(vw.book)vV=fitView(r.width,r.height,dpr,r.width<700?36:44,8);vRender();}
+new ResizeObserver(()=>{if(viewerMode)vResize();}).observe($('#vWrap'));
+function vRenderAll(){const b=vw.book;$('#vEmpty').classList.toggle('hidden',!!b);$('#vBookName').textContent=b?b.name:'';
+  for(const id of ['#vPlay','#vBranch','#vMe'])$(id).disabled=!b;
+  if(!b){$('#vPlay').innerHTML='';$('#vBranch').innerHTML='';$('#vMe').innerHTML='<option>Ich bin …</option>';$('#vTasks').innerHTML='';$('#vSteps').innerHTML='';vRender();return;}
+  $('#vPlay').innerHTML=b.plays.map((p,i)=>`<option value="${i}"${i===vw.pi?' selected':''}>${i+1}. ${esc(p.name||'Spielzug')}</option>`).join('');
+  $('#vBranch').innerHTML=vw.branches.map((path,i)=>`<option value="${i}"${i===vw.branch?' selected':''}>${esc(branchName(path))}</option>`).join('');
+  $('#vBranch').style.display=vw.branches.length>1?'':'none';
+  const nums={A:new Set(),B:new Set()};b.plays.forEach(p=>p.players.forEach(q=>nums[q.team]&&nums[q.team].add(q.num)));
+  let h='<option value="">Ich bin … (Position wählen)</option>';
+  for(const t of ['A','B']){const arr=[...nums[t]].sort((x,y)=>x-y);if(!arr.length)continue;
+    h+=`<optgroup label="${esc(play.teams[t])}">`+arr.map(n=>{const nm=(play.roster[t]||{})[n]||'';return `<option value="${t}:${n}"${vw.me===t+':'+n?' selected':''}>#${n}${nm?' '+esc(nm):''}</option>`;}).join('')+'</optgroup>';}
+  $('#vMe').innerHTML=h;
+  const bt=branchTimes(),f=vFocus();
+  $('#vSteps').innerHTML=bt.steps.length?bt.steps.map((s,i)=>{const c=f?tasksFor(s.id,f).length:0;
+      return `<div class="vstep" data-vi="${i}"><span>${esc(fullLabel(s.id))}</span><span class="cnt">${f?(c?c+' Aktion'+(c>1?'en':''):'–'):''}</span></div>`;}).join('')
+    :'<div class="muted small">Dieser Play hat noch keine Steps.</div>';
+  vw.lastKey='';vRender();}
+function vRender(){if(!viewerMode)return;
+  if(!vw.book){vx.setTransform(1,0,0,1,0,0);vx.fillStyle='#151a22';vx.fillRect(0,0,vcv.width,vcv.height);$('#vBadge').textContent='';return;}
+  focusPid=vFocus();const bt=branchTimes(),id=drawPlayAt(vx,vV,vw.T,bt),idx=bt.steps.findIndex(s=>s.id===id);
+  $('#vBadge').textContent=fullLabel(id)+(bt.steps.length?`  (${idx+1}/${bt.steps.length})`:'');
+  const sl=$('#vSlider');sl.max=Math.max(0.01,bt.total);sl.value=vw.T;$('#vTime').textContent=`${vw.T.toFixed(1)} / ${bt.total.toFixed(1)} s`;
+  $('#vPlayBtn').textContent=vw.playing?'❙❙ Pause':'▶ Abspielen';
+  const key=id+'|'+focusPid;if(key!==vw.lastKey){vw.lastKey=key;vRenderTasks(id);
+    document.querySelectorAll('#vSteps .vstep').forEach((r,i)=>r.classList.toggle('cur',i===idx));}}
+function vRenderTasks(id){const n=N(id),f=focusPid;let h='';
+  $('#vStepTitle').textContent=fullLabel(id);
+  if(n.note)h+=`<div class="vnote">💬 ${esc(n.note)}</div>`;
+  if(!vw.me)h+='<div class="muted small">Wähle oben „Ich bin …“, dann werden deine Laufwege und Aktionen gelb hervorgehoben und hier aufgelistet.</div>';
+  else if(!f)h+='<div class="muted small">Du bist in diesem Play nicht auf dem Feld.</div>';
+  else if(!n.parent)h+='<div class="task"><span>⌂</span><span>Startaufstellung – deine Position ist gelb markiert.'+(startState(id).ball===f?' Du hast den Ball.':'')+'</span></div>';
+  else{const ts=tasksFor(id,f);h+=ts.length?ts.map(t=>`<div class="task"><span>${t.ic}</span><span style="flex:1">${esc(t.txt)}</span><span class="tt">ab ${t.t.toFixed(1)} s</span></div>`).join('')
+      :'<div class="task" style="border-left-color:#64748b"><span>⏸</span><span>Keine eigene Aktion – Position halten.</span></div>';}
+  $('#vTasks').innerHTML=h;}
+function vStart(from,to){vw.T=from;vw.stopAt=to;vw.playing=true;vw.last=performance.now();requestAnimationFrame(vTick);vRender();}
+function vTick(now){if(!vw.playing||!viewerMode)return;const dt=Math.min(0.1,(now-vw.last)/1000);vw.last=now;vw.T+=dt*vw.speed;
+  if(vw.T>=vw.stopAt-1e-6){vw.T=vw.stopAt;vw.playing=false;}vRender();if(vw.playing)requestAnimationFrame(vTick);}
+function vToggle(){if(!vw.book)return;const bt=branchTimes();if(!bt.steps.length){toast('Dieser Play hat noch keine Steps.');return;}
+  if(vw.playing){vw.playing=false;vRender();return;}vStart(vw.T>=bt.total-0.01?0:vw.T,bt.total);}
+function vNextStep(){if(!vw.book)return;const bt=branchTimes();const sg=bt.steps.find(s=>s.t1>vw.T+1e-3);if(!sg){toast('Ende des Ablaufs erreicht.');return;}vStart(Math.max(vw.T,sg.t0),sg.t1);}
+function vPrevStep(){if(!vw.book)return;vw.playing=false;const bt=branchTimes();if(!bt.steps.length)return;const i=segIndexAt(bt,vw.T),sg=bt.steps[i];
+  vw.T=vw.T>sg.t0+1e-3?sg.t0:(i>0?bt.steps[i-1].t0:0);vRender();}
+function vRepeat(){if(!vw.book)return;const bt=branchTimes();if(!bt.steps.length)return;const sg=bt.steps[segIndexAt(bt,vw.T)];vStart(sg.t0,sg.t1);}
+function vKey(e){if(!$('#confirmModal').classList.contains('hidden'))return;const k=e.key;
+  if(k===' '){e.preventDefault();vToggle();}else if(k==='ArrowRight'){e.preventDefault();vNextStep();}else if(k==='ArrowLeft'){e.preventDefault();vPrevStep();}}
+function vLoadFile(f){if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{vw.book=parseBook(JSON.parse(r.result));}catch(err){toast('Datei konnte nicht gelesen werden – ist das ein exportiertes Playbook (JSON)?');return;}
+    vw.pi=0;vSelectPlay(0);toast(`„${vw.book.name}“ geladen – ${vw.book.plays.length} Play${vw.book.plays.length===1?'':'s'}`);};
+  r.readAsText(f);}
+$('#vLoad').onclick=$('#vLoad2').onclick=()=>$('#vFile').click();
+$('#vFile').onchange=e=>{vLoadFile(e.target.files[0]);e.target.value='';};
+$('#vFromEditor').onclick=()=>{vFromEditor();vSelectPlay(vw.pi);};
+$('#viewer').addEventListener('dragover',e=>{e.preventDefault();$('#vEmpty').classList.add('drop');});
+$('#viewer').addEventListener('dragleave',e=>{if(e.target===$('#vEmpty'))$('#vEmpty').classList.remove('drop');});
+$('#viewer').addEventListener('drop',e=>{e.preventDefault();$('#vEmpty').classList.remove('drop');vLoadFile(e.dataTransfer.files[0]);});
+$('#vEditor').onclick=goEditor;$('#bViewer').onclick=goViewer;
+$('#vPlay').onchange=e=>vSelectPlay(+e.target.value);
+$('#vBranch').onchange=e=>{vw.branch=+e.target.value;vApplyBranch();vw.T=0;vw.playing=false;vSave();vRenderAll();};
+$('#vMe').onchange=e=>{vw.me=e.target.value;vSave();vRenderAll();};
+$('#vSpeed').onchange=e=>{vw.speed=+e.target.value;};
+$('#vSlider').oninput=e=>{vw.playing=false;vw.T=+e.target.value;vRender();};
+$('#vFirst').onclick=()=>{vw.playing=false;vw.T=0;vRender();};
+$('#vPrev').onclick=vPrevStep;$('#vNext').onclick=vNextStep;$('#vPlayBtn').onclick=vToggle;$('#vRepeat').onclick=vRepeat;
+$('#vSteps').addEventListener('click',e=>{const r=e.target.closest('[data-vi]');if(!r)return;const bt=branchTimes(),s=bt.steps[+r.dataset.vi];if(!s)return;vw.playing=false;vw.T=s.t0;vRender();});
+
 /* ================= Tastatur ================= */
 document.addEventListener('keydown',e=>{
   const tag=(e.target.tagName||'').toLowerCase();if(['input','textarea','select'].includes(tag))return;
+  if(viewerMode){vKey(e);return;}
   if(!$('#confirmModal').classList.contains('hidden'))return;
   if(!$('#videoModal').classList.contains('hidden')){if(e.key==='Escape')closeVideo();return;}
   const k=e.key.toLowerCase();
@@ -1150,10 +1395,11 @@ document.addEventListener('keydown',e=>{
 });
 
 /* ================= Start ================= */
-try{const s=localStorage.getItem(STORE);play=s?normalize(JSON.parse(s)):defaultPlay();}catch(e){play=defaultPlay();}
+book=loadBook();play=book.plays[book.cur];applySettings(play,book.settings);
 sel.node=play.root;applyExpert();
 new ResizeObserver(resize).observe($('#canvasWrap'));
 resize();renderAll();
+window.addEventListener('hashchange',applyRoute);applyRoute();
 </script>
 </body>
 </html>

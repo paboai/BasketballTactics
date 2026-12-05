@@ -6,6 +6,14 @@ Eine einzelne HTML-Seite (ohne Installation, ohne Server), mit der man Basketbal
 * **Lokal starten:** `index.html` im Browser öffnen (Chrome, Edge oder Firefox).
 * **Quelldatei:** `index.html` – eine Datei, HTML + CSS + JavaScript, keine externen Bibliotheken.
 
+## Playbook und Spieleransicht
+
+* **Playbook:** Im Editor (links unter „Playbook“) lassen sich beliebig viele Plays anlegen, duplizieren, sortieren und löschen. Namen, Kürzel, Teamnamen, Farben und die Beschriftung gelten für alle Plays des Playbooks.
+* **Export:** „⤓ Export“ speichert das ganze Playbook als eine JSON-Datei, also alle Plays mit ihren Alternativen sowie die Namen und Einstellungen. „⤒ Import“ kann ein Playbook hinzufügen oder das aktuelle ersetzen; ältere Einzel-Play-Dateien werden weiterhin gelesen.
+* **Spieleransicht:** https://paboai.github.io/BasketballTactics/spieler.html (oder im Editor „👁 Spieleransicht“). Spieler laden dort die Playbook-Datei vom Trainer und können die Plays nur ansehen: ganz abspielen, Step für Step, einen Step wiederholen oder per Zeitregler. Varianten (Alternativen) sind auswählbar.
+* **Eigene Position:** Mit „Ich bin …“ wählt der Spieler seine Nummer. Seine Laufwege und Aktionen werden gelb hervorgehoben, alles andere wird abgeschwächt, und rechts bzw. unten steht pro Step eine Liste seiner Aufgaben (z. B. „Pass von #1 fangen“, „Laufen – Sprint, am Ende Block stellen“, „Abschluss: Dreier“) mit Zeitpunkt.
+* Die Spieleransicht speichert das geladene Playbook und die gewählte Position im Browser des Spielers; das Playbook des Trainers im Editor bleibt davon unberührt.
+
 ## Bedienung
 
 * **Einfache Ansicht (Standard):** Nur die wichtigsten Knöpfe sind sichtbar. Weitere Funktionen (Werkzeugleiste, Phasen-Details, Verzögerungen, Legende, Tastenkürzel usw.) lassen sich unter ⚙ bzw. rechts mit „Erweiterte Funktionen anzeigen“ einblenden.
@@ -51,7 +59,7 @@ Eine einzelne HTML-Seite (ohne Installation, ohne Server), mit der man Basketbal
 * Letzte Laufwege blass anzeigen: aus, 1, 2 oder alle vorherigen Steps.
 * Wiedergabe: flüssig, Step für Step animiert, ohne Animation durchklicken, Zeitregler, 0,5× bis 2×, Vorschau des aktuellen Steps.
 * Video-Export im Tool (MediaRecorder): flüssig oder Step für Step mit Pausen, 720 oder 1080 px, mit Titel und Coaching-Hinweisen. MP4 in Chrome und Edge, WebM in Firefox. Exportiert wird der aktive Zweig.
-* JSON-Export/-Import des ganzen Spielzugs inklusive aller Alternativen und Namen.
+* JSON-Export/-Import des ganzen Playbooks inklusive aller Plays, Alternativen, Namen und Einstellungen.
 * Rückgängig/Wiederholen (Strg+Z / Strg+Y), automatisches Speichern im Browser.
 
 ### Tastenkürzel
@@ -73,13 +81,15 @@ Eine einzelne HTML-Seite (ohne Installation, ohne Server), mit der man Basketbal
 * Eine Datei, Canvas-Zeichnung in Metern (Feld 15 × 14 m bzw. 15 × 28 m), Texte separat in Pixeln.
 * Datenmodell (JSON): `players` (id, team A/B, num), `nodes` als Baum (`parent`, `children`, `active`). Die Wurzel hält `positions` und `ball`; jeder Step hält `paths` (je Spieler: Punkte relativ zur Startposition, `int`, `screen`, `delay`, `ph`) und `events` (pass, shot, give mit `delay`, `ph`). Dazu `roster` (Namen und Kürzel), Farben, Teamnamen und Einstellungen.
 * Startpositionen eines Steps werden immer aus dem Ende des vorherigen Steps berechnet. Deshalb passen sich spätere Steps an, wenn ein früherer geändert wird.
-* Gespeichert wird im `localStorage` des Browsers (`bbt-playdesigner-v1`, Standard-Kader unter `bbt-roster-v1`).
+* Gespeichert wird im `localStorage` des Browsers: Playbook unter `bbt-playbook-v1` (ältere Einzel-Spielzüge aus `bbt-playdesigner-v1` werden automatisch übernommen), Standard-Kader unter `bbt-roster-v1`, Spieleransicht unter `bbt-viewer-v1`.
+* Exportformat: `{"format":"bbt-playbook","v":2,"name","settings":{roster,colors,teams,labelMode},"plays":[…]}`.
+* Die Spieleransicht ist Teil von `index.html` und wird über `#spieler` geöffnet; `spieler.html` leitet dorthin weiter.
 * Im Claude-Artefakt sind `confirm()`, `alert()` und normale Downloads gesperrt. Die App nutzt deshalb eigene Dialoge und für Export und Video die Download-Funktion des Viewers (Fähigkeit `downloads`). Außerhalb des Artefakts fällt sie auf normale Browser-Downloads zurück.
 
 ## Bekannte Einschränkungen
 
 * Ein Spieler hat pro Step nur einen Laufweg. Für zwei Bewegungen nacheinander den Step teilen oder die Aktion in den nächsten Step schieben.
-* Gespeichert wird nur im jeweiligen Browser. Zwischen Rechnern wandert ein Spielzug per JSON-Export und -Import.
+* Gespeichert wird nur im jeweiligen Browser. Zwischen Rechnern und zu den Spielern wandert ein Playbook per JSON-Export und -Import.
 * Während der Video-Aufnahme muss der Tab sichtbar bleiben, sonst ruckelt das Video.
 * Lange Namen werden auf dem Feld nach 13 Zeichen gekürzt; eng stehende Spieler können sich mit Namensfeldern überdecken.
 * Das Ziehen mit der Maus wurde nur mit simulierten Eingaben getestet.
