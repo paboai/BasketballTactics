@@ -1,0 +1,78 @@
+# BasketballTactics (BBT) – Basketball Spielzug-Designer
+
+Eine einzelne HTML-Seite (ohne Installation, ohne Server), mit der man Basketball-Spielzüge in der Draufsicht anlegt, Schritt für Schritt aufbaut, mit Alternativen verzweigt, abspielt und als Video exportiert. Alles ist in Deutsch.
+
+* **Starten:** `index.html` im Browser öffnen (Chrome, Edge oder Firefox).
+* **Quelldatei:** `index.html` – eine Datei, HTML + CSS + JavaScript, keine externen Bibliotheken.
+
+## Arbeitsablauf
+
+1. **Startaufstellung:** Spieler per Drag & Drop platzieren.
+2. **Ballhandler festlegen:** Werkzeug „Ball“ → Spieler anklicken.
+3. **„Aufstellung fertig → Step 1“:** Ab jetzt zeichnet Ziehen eines Spielers seinen Laufweg.
+4. **Aktionen zeichnen:** Laufwege, Pässe (Werkzeug „Pass“ → Empfänger), Abschluss (Werkzeug „Abschluss“ → Ballführer).
+5. **„Step abschließen → neuer Step“** oder **„Alternative zu diesem Step“**. Positionen werden aus dem vorherigen Step übernommen.
+
+## Funktionen
+
+### Spielfeld und Spieler
+
+* 2D-Draufsicht nach FIBA-Maßen, Halbfeld oder ganzes Feld.
+* Zwei Teams mit frei wählbaren Farben und Namen; Spieler nummeriert, hinzufügen und entfernen, Verteidigung ausblendbar.
+* Namen zuordnen: pro Team Nummer → Name, dazu optionales Kürzel (sonst automatisch die ersten 3 Buchstaben des Nachnamens). Beschriftung: nur Nummer, Nummer + Kürzel oder Nummer + voller Name. Die Nummer bleibt immer im Kreis.
+* Standard-Kader im Browser merken und in neue Spielzüge übernehmen.
+
+### Aktionen in einem Step
+
+* **Laufweg:** Spieler ziehen; erneut ziehen verlängert, Rechtsklick löscht. Der Ballführer läuft automatisch als Dribbling (Wellenlinie).
+* **Intensität:** Locker, Normal, Sprint. Bestimmt Linienstärke und Laufgeschwindigkeit (2,6 / 4,3 / 6,6 m/s).
+* **Block (Screen):** T-Balken am Ende des Laufwegs, wird beim Abspielen erst nach dem Laufweg sichtbar.
+* **Pass, Abschluss, Ball geben** (z. B. Rebound). Abschluss-Arten: Wurf, Dreier, Korbleger, Dunk, Floater, Freiwurf; markiert mit Stern, Wurfbogen und Ring am Korb.
+* **Kurven glätten:** Aus, Leicht, Mittel, Stark. Nicht zerstörend: die Rohlinie bleibt gespeichert.
+
+### Phasen: gleichzeitig oder nacheinander
+
+* Jeder Step besteht aus Phasen. Aktionen einer Phase laufen gleichzeitig, Phasen laufen nacheinander. Mehrere Ballaktionen in einer Phase laufen innerhalb der Phase nacheinander.
+* Verschieben per Drag & Drop am Griff ⠿ (auf eine Phase = gleichzeitig, zwischen Phasen = neue Phase), mit ↑/↓ zwischen Phasen, mit ⇤/⇥ in den vorherigen oder nächsten Step.
+* „Start + s“ verzögert eine Aktion innerhalb ihrer Phase (z. B. Pass in den Lauf).
+* „✂ hier Step teilen“ zwischen zwei Phasen: alle späteren Phasen wandern in einen neuen Step; Folge-Steps und Alternativen hängen danach am neuen Step.
+* Einstellung „Neue Aktion“: Auto (Laufwege gleichzeitig, Ballaktionen danach), Gleichzeitig, Danach.
+
+### Ablauf, Wiedergabe und Export
+
+* Ablauf-Baum links: beliebig viele Alternativen je Step; der orange markierte Zweig ist der aktive Ablauf.
+* Letzte Laufwege blass anzeigen: aus, 1, 2 oder alle vorherigen Steps.
+* Wiedergabe: flüssig, Step für Step animiert, ohne Animation durchklicken, Zeitregler, 0,5× bis 2×, Vorschau des aktuellen Steps.
+* Video-Export im Tool (MediaRecorder): flüssig oder Step für Step mit Pausen, 720 oder 1080 px, mit Titel und Coaching-Hinweisen. MP4 in Chrome und Edge, WebM in Firefox. Exportiert wird der aktive Zweig.
+* JSON-Export/-Import des ganzen Spielzugs inklusive aller Alternativen und Namen.
+* Rückgängig/Wiederholen (Strg+Z / Strg+Y), automatisches Speichern im Browser.
+
+### Tastenkürzel
+
+| Taste | Funktion |
+|---|---|
+| `V` `P` `S` `B` | Werkzeuge Bewegen, Pass, Abschluss, Ball |
+| `1` `2` `3` | Intensität Locker, Normal, Sprint |
+| `T` | Block am Ende des Laufwegs |
+| `G` / `N` | Neue Aktion gleichzeitig / danach |
+| `Enter` | Step abschließen |
+| `Leertaste` | Abspielen / Pause |
+| `←` `→` | Steps durchklicken (`Shift`+`→` = Step animiert) |
+| `Entf` | Laufweg bzw. Spieler löschen |
+| `Strg`+`Z` / `Strg`+`Y` | Rückgängig / Wiederholen |
+
+## Technik
+
+* Eine Datei, Canvas-Zeichnung in Metern (Feld 15 × 14 m bzw. 15 × 28 m), Texte separat in Pixeln.
+* Datenmodell (JSON): `players` (id, team A/B, num), `nodes` als Baum (`parent`, `children`, `active`). Die Wurzel hält `positions` und `ball`; jeder Step hält `paths` (je Spieler: Punkte relativ zur Startposition, `int`, `screen`, `delay`, `ph`) und `events` (pass, shot, give mit `delay`, `ph`). Dazu `roster` (Namen und Kürzel), Farben, Teamnamen und Einstellungen.
+* Startpositionen eines Steps werden immer aus dem Ende des vorherigen Steps berechnet. Deshalb passen sich spätere Steps an, wenn ein früherer geändert wird.
+* Gespeichert wird im `localStorage` des Browsers (`bbt-playdesigner-v1`, Standard-Kader unter `bbt-roster-v1`).
+* Im Claude-Artefakt sind `confirm()`, `alert()` und normale Downloads gesperrt. Die App nutzt deshalb eigene Dialoge und für Export und Video die Download-Funktion des Viewers (Fähigkeit `downloads`). Außerhalb des Artefakts fällt sie auf normale Browser-Downloads zurück.
+
+## Bekannte Einschränkungen
+
+* Ein Spieler hat pro Step nur einen Laufweg. Für zwei Bewegungen nacheinander den Step teilen oder die Aktion in den nächsten Step schieben.
+* Gespeichert wird nur im jeweiligen Browser. Zwischen Rechnern wandert ein Spielzug per JSON-Export und -Import.
+* Während der Video-Aufnahme muss der Tab sichtbar bleiben, sonst ruckelt das Video.
+* Lange Namen werden auf dem Feld nach 13 Zeichen gekürzt; eng stehende Spieler können sich mit Namensfeldern überdecken.
+* Das Ziehen mit der Maus wurde nur mit simulierten Eingaben getestet.
