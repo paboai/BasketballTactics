@@ -6,13 +6,19 @@ Eine einzelne HTML-Seite (ohne Installation, ohne Server), mit der man Basketbal
 * **Lokal starten:** `index.html` im Browser öffnen (Chrome, Edge oder Firefox).
 * **Quelldatei:** `index.html` – eine Datei, HTML + CSS + JavaScript, keine externen Bibliotheken.
 
+## Bedienung
+
+* **Einfache Ansicht (Standard):** Nur die wichtigsten Knöpfe sind sichtbar. Weitere Funktionen (Werkzeugleiste, Phasen-Details, Verzögerungen, Legende, Tastenkürzel usw.) lassen sich unter ⚙ bzw. rechts mit „Erweiterte Funktionen anzeigen“ einblenden.
+* **Aktions-Pop-up:** Nach dem Verschieben oder Antippen eines Spielers erscheint ein Pop-up mit den möglichen Aktionen: Tempo (Locker/Normal/Sprint), Block am Ende, Zeitpunkt (mit einer Phase gleichzeitig oder danach), Pass an Mitspieler, Abschluss, Laufweg löschen. In der Startaufstellung: Ballhandler festlegen oder Spieler entfernen.
+* **Smartphone und kleine Bildschirme:** Unter 1100 px Breite werden die Seitenleisten zu ausklappbaren Menüs (☰ Ablauf, ⚙ Spieler & Einstellungen); auf dem Handy erscheint das Pop-up als Leiste am unteren Rand. Bedienung per Touch.
+
 ## Arbeitsablauf
 
 1. **Startaufstellung:** Spieler per Drag & Drop platzieren.
-2. **Ballhandler festlegen:** Werkzeug „Ball“ → Spieler anklicken.
-3. **„Aufstellung fertig → Step 1“:** Ab jetzt zeichnet Ziehen eines Spielers seinen Laufweg.
-4. **Aktionen zeichnen:** Laufwege, Pässe (Werkzeug „Pass“ → Empfänger), Abschluss (Werkzeug „Abschluss“ → Ballführer).
-5. **„Step abschließen → neuer Step“** oder **„Alternative zu diesem Step“**. Positionen werden aus dem vorherigen Step übernommen.
+2. **Ballhandler festlegen:** Spieler antippen → „Als Ballhandler“.
+3. **„Aufstellung fertig“:** Ab jetzt zeichnet Ziehen eines Spielers seinen Laufweg.
+4. **Aktionen festlegen:** Spieler ziehen = Laufweg; im Pop-up danach Tempo, Block, Pass oder Abschluss wählen.
+5. **„Step fertig“** oder **„Alternative“**. Positionen werden aus dem vorherigen Step übernommen.
 
 ## Funktionen
 
