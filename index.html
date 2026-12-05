@@ -330,6 +330,7 @@ body.viewerMode>header,body.viewerMode>main{display:none!important}
     </div>
     <div class="field"><label><input type="checkbox" id="showDef"> Verteidigung anzeigen</label></div>
     <div class="field"><label title="Verteidiger ohne eigenen Laufweg folgen dem Angreifer mit derselben Nummer (zwischen Mann und Korb)"><input type="checkbox" id="autoDef"> Verteidiger folgen ihrem Gegenspieler (gleiche Nr.)</label></div>
+    <div class="field" id="blockModeRow"><span title="Was passiert, wenn ein folgender Verteidiger in einen anderen Angreifer läuft (z. B. Block)">Bei Block / Kollision</span><select id="blockMode"><option value="delay">Durchkämpfen</option><option value="switch">Switchen</option></select></div>
     <div class="field" id="blockDelayRow"><span title="Läuft ein folgender Verteidiger in einen anderen Angreifer (z. B. Block), bleibt er so lange stehen">Verzögerung bei Block / Kollision (s)</span><input type="number" id="blockDelay" min="0" max="3" step="0.1"></div>
     <div class="field"><span>Beschriftung</span><select id="labelMode"><option value="num">Nur Nummer</option><option value="short">Nummer + Kürzel</option><option value="full">Nummer + voller Name</option></select></div>
     <details id="rosterBox">
@@ -489,15 +490,15 @@ function defaultPlay(){
   off.forEach((p,i)=>{const id='p'+(++k);const b=[7.5,1.575],v=[p[0]-b[0],p[1]-b[1]],l=Math.hypot(v[0],v[1]),f=(l-1.4)/l;
     players.push({id,team:'B',num:i+1});pos[id]=[r2(b[0]+v[0]*f),r2(b[1]+v[1]*f)];});
   return {v:1,name:'Neuer Spielzug',court:'half',colors:{A:'#2563eb',B:'#dc2626'},teams:{A:'Angriff',B:'Verteidigung'},
-    showDefense:true,trails:1,pause:0.4,smooth:2,labelMode:'full',autoDef:false,blockDelay:0.8,roster:loadDefaultRoster(),seq:1,pseq:k,players,root:'n0',
+    showDefense:true,trails:1,pause:0.4,smooth:2,labelMode:'full',autoDef:false,blockDelay:0.8,blockMode:'delay',roster:loadDefaultRoster(),seq:1,pseq:k,players,root:'n0',
     nodes:{n0:{id:'n0',parent:null,children:[],active:0,name:'',note:'',positions:pos,ball:'p1',paths:{},events:[]}}};
 }
 function normalize(p){
   const d=defaultPlay();
   p.colors=Object.assign({},d.colors,p.colors||{}); p.teams=Object.assign({},d.teams,p.teams||{});
   p.roster=fixRoster(p.roster);if(p.labelMode==='both')p.labelMode='full';else if(p.labelMode==='name')p.labelMode='short';
-  for(const k of ['name','court','showDefense','trails','pause','smooth','labelMode','seq','pseq','autoDef','blockDelay']) if(p[k]==null) p[k]=d[k];
-  for(const id in p.nodes){const n=p.nodes[id];n.id=id;n.children=n.children||[];n.paths=n.paths||{};n.events=n.events||[];n.active=n.active||0;n.name=n.name||'';n.note=n.note||'';
+  for(const k of ['name','court','showDefense','trails','pause','smooth','labelMode','seq','pseq','autoDef','blockDelay','blockMode']) if(p[k]==null) p[k]=d[k];
+  for(const id in p.nodes){const n=p.nodes[id];n.id=id;n.children=n.children||[];n.paths=n.paths||{};n.events=n.events||[];n.switches=(n.switches||[]).filter(w=>Array.isArray(w)&&w.length===2);n.active=n.active||0;n.name=n.name||'';n.note=n.note||'';
     const hasPaths=Object.keys(n.paths).length>0;for(const pid in n.paths)if(n.paths[pid].ph==null)n.paths[pid].ph=0;
     for(const e of n.events){if(e.ph==null)e.ph=hasPaths?1:0;if(e.delay==null)e.delay=0;delete e.at;}}
   const root=p.nodes[p.root]; root.positions=root.positions||{};
@@ -558,13 +559,15 @@ function bez(a,c,b,u){const m=1-u;return [m*m*a[0]+2*m*u*c[0]+u*u*b[0],m*m*a[1]+
 
 /* ================= Simulation ================= */
 function startState(id){const n=N(id);
-  if(!n.parent)return {pos:n.positions,ball:(n.ball&&n.positions[n.ball])?n.ball:null};
+  if(!n.parent)return {pos:n.positions,ball:(n.ball&&n.positions[n.ball])?n.ball:null,guard:baseGuard(n.positions)};
   return endState(n.parent);}
 function endState(id){const n=N(id);if(!n.parent)return startState(id);
   const k='e'+id;if(cache.has(k))return cache.get(k);
   const tl=timeline(id),pos={};
   for(const pid in tl.start.pos){const it=tl.by[pid];pos[pid]=it?it.pts[it.pts.length-1].slice():tl.start.pos[pid].slice();}
-  const r={pos,ball:tl.endHolder};cache.set(k,r);return r;}
+  const r={pos,ball:tl.endHolder,guard:tl.guard};cache.set(k,r);return r;}
+// Zuordnung Verteidiger → Angreifer: Start = gleiche Nummer
+function baseGuard(pos){const g={};for(const d of play.players){if(d.team!=='B'||!pos[d.id])continue;const a=play.players.find(q=>q.team==='A'&&q.num===d.num&&pos[q.id]);if(a)g[d.id]=a.id;}return g;}
 function frac(it,t){if(t<=it.t0)return 0;if(t>=it.t1)return 1;const u=(t-it.t0)/(it.t1-it.t0);return 0.4*u+0.6*(0.5-0.5*Math.cos(Math.PI*u));}
 function posAt(tl,pid,t){const it=tl.by[pid];if(!it)return tl.start.pos[pid];if(it.auto)return autoAt(it,t)[0];return polyAt(it.pts,it.cum,frac(it,t)*it.len);}
 // Automatisch folgende Verteidiger: Position und zurückgelegter Anteil zum Zeitpunkt t
@@ -573,31 +576,39 @@ function autoAt(it,t){const T=it.sT,n=T.length-1;if(t<=T[0])return [it.pts[0].sl
   return [[lerp(a[0],b[0],u),lerp(a[1],b[1],u)],it.len?lerp(it.cum[lo-1],it.cum[lo],u)/it.len:1];}
 function itFrac(it,t){return it.auto?autoAt(it,t)[1]:frac(it,t);}
 const DEF_SPEED=5.4, AUTO_DT=0.04;
-// Verteidiger ohne eigenen Laufweg folgen dem Angreifer mit gleicher Nummer (zwischen Mann und Korb).
-// Läuft ein Verteidiger in einen anderen Angreifer, wird er einmalig um play.blockDelay aufgehalten und geht dann außen herum.
-function autoDefense(tl,Tend){const s=tl.start,R=PR*2,bd=Math.max(0,+play.blockDelay||0),steps=Math.max(1,Math.ceil(Tend/AUTO_DT));
+// Verteidiger ohne eigenen Laufweg folgen ihrem zugeordneten Angreifer (tl.guard, zwischen Mann und Korb).
+// Läuft ein Verteidiger in einen anderen Angreifer: Modus 'delay' = einmalig play.blockDelay aufgehalten, dann außen herum;
+// Modus 'switch' = Switch: er übernimmt diesen Angreifer, dessen Verteidiger übernimmt seinen bisherigen Mann.
+function autoDefense(tl,Tend){const s=tl.start,g=tl.guard,R=PR*2,bd=Math.max(0,+play.blockDelay||0),sw=play.blockMode==='switch',steps=Math.max(1,Math.ceil(Tend/AUTO_DT));
   const atts=play.players.filter(p=>p.team==='A'&&s.pos[p.id]);
-  for(const d of play.players){if(d.team!=='B'||!s.pos[d.id]||tl.by[d.id])continue;const man=atts.find(a=>a.num===d.num);if(!man)continue;
-    let pos=s.pos[d.id].slice(),hold=0;const gap=clamp(dist(pos,s.pos[man.id]),0.7,2.5),used=new Set(),pts=[pos.slice()],sT=[0];
-    for(let k=1;k<=steps;k++){const t=Math.min(Tend,k*AUTO_DT),ap=posAt(tl,man.id,t),bk=nearestBasket(ap),vx=bk[0]-ap[0],vy=bk[1]-ap[1],vl=Math.hypot(vx,vy)||1,g=Math.min(gap,vl*0.8);
-      const target=[ap[0]+vx/vl*g,ap[1]+vy/vl*g];
-      if(hold>0)hold-=AUTO_DT;
+  const st=play.players.filter(d=>d.team==='B'&&s.pos[d.id]&&!tl.by[d.id]&&g[d.id]&&s.pos[g[d.id]])
+    .map(d=>({d,man0:g[d.id],pos:s.pos[d.id].slice(),hold:0,used:new Set(),pts:[s.pos[d.id].slice()],sT:[0],gap:clamp(dist(s.pos[d.id],s.pos[g[d.id]]),0.7,2.5)}));
+  for(let k=1;k<=steps;k++){const t=Math.min(Tend,k*AUTO_DT);
+    for(const S of st){const man=g[S.d.id],ap=posAt(tl,man,t),bk=nearestBasket(ap),vx=bk[0]-ap[0],vy=bk[1]-ap[1],vl=Math.hypot(vx,vy)||1,gg=Math.min(S.gap,vl*0.8);
+      const target=[ap[0]+vx/vl*gg,ap[1]+vy/vl*gg],pos=S.pos;
+      if(S.hold>0)S.hold-=AUTO_DT;
       else{let dx=target[0]-pos[0],dy=target[1]-pos[1];const dd=Math.hypot(dx,dy),mx=DEF_SPEED*AUTO_DT;if(dd>mx){dx*=mx/dd;dy*=mx/dd;}
         let np=[pos[0]+dx,pos[1]+dy];
-        for(const o of atts){if(o.id===man.id)continue;const op=posAt(tl,o.id,t),od=dist(np,op);if(od>=R)continue;
-          if(!used.has(o.id)&&dd>0.05&&dist(pos,op)>=R-0.02&&bd>0){used.add(o.id);hold=bd;tl.blocks.push({def:d.id,by:o.id,t,pos:pos.slice()});np=pos.slice();break;}
+        for(const o of atts){if(o.id===man)continue;const op=posAt(tl,o.id,t),od=dist(np,op);if(od>=R)continue;
+          if(!S.used.has(o.id)&&dd>0.05&&dist(pos,op)>=R-0.02){
+            const d2=sw?Object.keys(g).find(x=>g[x]===o.id&&x!==S.d.id&&!tl.switches.some(w=>!w.manual&&[w.a,w.b].includes(x)&&[w.a,w.b].includes(S.d.id))):null;
+            if(d2){S.used.add(o.id);g[S.d.id]=o.id;g[d2]=man;const S2=st.find(q=>q.d.id===d2);if(S2){S2.used.add(o.id);S2.used.add(man);}
+              tl.switches.push({t,a:S.d.id,b:d2,aNew:o.id,bNew:man,by:o.id,pos:pos.slice()});np=pos.slice();break;}
+            if(bd>0){S.used.add(o.id);S.hold=bd;tl.blocks.push({def:S.d.id,by:o.id,t,pos:pos.slice()});np=pos.slice();break;}}
           const ux=(np[0]-op[0])/(od||1),uy=(np[1]-op[1])/(od||1);np=[op[0]+ux*R,op[1]+uy*R];
           if(dist(np,pos)<mx*0.3&&dd>0.05){const sg=((-uy)*(target[0]-op[0])+ux*(target[1]-op[1]))>=0?1:-1;
             np=[pos[0]-uy*mx*sg,pos[1]+ux*mx*sg];const o2=dist(np,op)||1;np=[op[0]+(np[0]-op[0])/o2*R,op[1]+(np[1]-op[1])/o2*R];}}
-        pos=np;}
-      pts.push(pos.slice());sT.push(t);}
-    const cum=cumLen(pts),len=cum[cum.length-1];if(len<0.05)continue;
-    const it={pid:d.id,pts,cum,len,t0:0,t1:Tend,int:1,screen:false,dribble:false,ph:-1,auto:true,sT,man:man.id};tl.items.push(it);tl.by[d.id]=it;}}
+        S.pos=np;}
+      S.pts.push(S.pos.slice());S.sT.push(t);}}
+  for(const S of st){const cum=cumLen(S.pts),len=cum[cum.length-1];if(len<0.05)continue;
+    const it={pid:S.d.id,pts:S.pts,cum,len,t0:0,t1:Tend,int:1,screen:false,dribble:false,ph:-1,auto:true,sT:S.sT,man:S.man0};tl.items.push(it);tl.by[S.d.id]=it;}}
 
 function timeline(id){
   const key='t'+id;if(cache.has(key))return cache.get(key);
   const n=N(id),s=startState(id),items=[],by={};
-  const tl={id,start:s,items,by,evs:[],phases:[]};
+  const tl={id,start:s,items,by,evs:[],phases:[],blocks:[],switches:[],guard:Object.assign({},s.guard||{})};
+  for(const [x,y] of n.switches||[]){if(!P(x)||!P(y))continue;const gx=tl.guard[x],gy=tl.guard[y];tl.guard[x]=gy;tl.guard[y]=gx;
+    tl.switches.push({t:0,a:x,b:y,aNew:gy,bNew:gx,manual:true,pos:s.pos[x]?s.pos[x].slice():null});}
   let holder=s.ball,lastTarget=null,T=0;
   for(const ph of phaseList(n)){
     const pStart=T;let pEnd=T;
@@ -612,7 +623,7 @@ function timeline(id){
       holder=r.holder;lastTarget=r.lastTarget;tt=r.t1;pEnd=Math.max(pEnd,r.t1);});
     tl.phases.push({ph,t0:pStart,t1:pEnd});T=pEnd;
   }
-  tl.blocks=[];if(play.autoDef)autoDefense(tl,Math.max(T,0.4));
+  if(play.autoDef)autoDefense(tl,Math.max(T,0.4));
   tl.endHolder=holder;tl.total=Math.max(T,0.4)+(+play.pause||0);
   cache.set(key,tl);return tl;
 }
@@ -753,6 +764,9 @@ function drawStepGfx(ctx,V,id,t,alpha,ghost){const alpha0=alpha;
       ctx.beginPath();ctx.arc(b.pos[0],b.pos[1],PR+0.18,0,Math.PI*2);ctx.stroke();ctx.restore();}
     else if(t>=b.t&&t<=b.t+bdl){const q=posAt(tl,b.def,t);ctx.save();ctx.strokeStyle='#f97316';ctx.lineWidth=0.11;ctx.globalAlpha=0.95;
       ctx.beginPath();ctx.arc(q[0],q[1],PR+0.22,0,Math.PI*2);ctx.stroke();ctx.restore();}}
+  for(const w of tl.switches||[]){const pa=P(w.a),pb2=P(w.b);if(!pa||!pb2||!isVis(pa))continue;
+    if(t!=null&&t>=w.t&&t<=w.t+1.4){const q=posAt(tl,w.a,t),r=posAt(tl,w.b,t);ctx.save();ctx.strokeStyle='#f97316';ctx.lineWidth=0.07;ctx.setLineDash([0.15,0.1]);
+      ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.lineTo(r[0],r[1]);ctx.stroke();ctx.restore();}}
   for(const e0 of tl.evs){const e=e0;if(e.invalid)continue;if(t!=null&&t<e.t0)continue;const done=t==null||t>=e.t1;
     const alpha=alpha0*(focusPid?((e.from===focusPid||e.to===focusPid)?1:0.3):1);
     if(e.type==='pass'){const a=posAt(tl,e.from,e.t0);let b;if(done)b=posAt(tl,e.to,e.t1);else{const bl=ballAt(tl,t);b=[bl.x,bl.y];}drawPass(ctx,a,b,alpha,done);}
@@ -798,6 +812,11 @@ function drawFrame(ctx,V,o){
     drawPlayer(ctx,V,p,q[0],q[1],{holder:holder===p.id,sel:o.selPid===p.id,me:focusPid===p.id,alpha:focusPid&&focusPid!==p.id?0.72:1});}
   if(ball&&!(holder&&!isVis(P(holder))))drawBall(ctx,V,ball);
   if(n.parent)drawShotMarkers(ctx,V,o.id,o.mode==='play'?t:null,1);
+  if(n.parent){const tl=timeline(o.id),fs=Math.max(10,0.29*V.s);
+    for(const w of tl.switches||[]){const pa=P(w.a);if(!pa||!isVis(pa))continue;
+      if(o.mode==='play'){if(t<w.t||t>w.t+1.4)continue;const q=posAt(tl,w.a,t),r=posAt(tl,w.b,t);
+        drawText(ctx,V,(q[0]+r[0])/2,Math.min(q[1],r[1])-PR-0.6,'⇄ Switch',fs,'#fff',{bg:'rgba(194,65,12,.95)',weight:800});}
+      else if(w.pos)drawText(ctx,V,w.pos[0],w.pos[1]-PR-0.6,w.manual?'⇄ Switch #'+pa.num+'↔#'+(P(w.b)||{}).num:'⇄ Switch',fs*0.9,'#fff',{bg:'rgba(194,65,12,.9)',weight:700});}}
 }
 function segIndexAt(bt,T){for(let i=0;i<bt.steps.length;i++)if(T<=bt.steps[i].t1+1e-9)return i;return bt.steps.length-1;}
 function drawPlayAt(ctx,V,T,bt,o={}){
@@ -892,7 +911,7 @@ function addPlayer(team){pushUndo();const id='p'+(++play.pseq);const num=play.pl
   play.players.push({id,team,num});N(play.root).positions[id]=[r2(7.5+(Math.random()*4-2)),team==='A'?10.5:8.5];
   if(team==='B')play.showDefense=true;sel.pid=id;changed();toast('Spieler hinzugefügt (Position in der Startaufstellung)');}
 function removePlayer(pid){pushUndo();play.players=play.players.filter(p=>p.id!==pid);const r=N(play.root);delete r.positions[pid];if(r.ball===pid)r.ball=null;
-  for(const id in play.nodes){const n=play.nodes[id];delete n.paths[pid];n.events=n.events.filter(e=>e.to!==pid);}sel.pid=null;changed();}
+  for(const id in play.nodes){const n=play.nodes[id];delete n.paths[pid];n.events=n.events.filter(e=>e.to!==pid);n.switches=(n.switches||[]).filter(w=>!w.includes(pid));}sel.pid=null;changed();}
 
 /* ================= Interaktion Canvas ================= */
 function p2w(e){const r=cv.getBoundingClientRect();return [(e.clientX-r.left-mainV.ox)/mainV.s,(e.clientY-r.top-mainV.oy)/mainV.s];}
@@ -1027,6 +1046,10 @@ function renderPop(){const el=$('#pop'),p=popPid&&P(popPid);
       h+=`<div class="row"><button data-pa="give">● Ball geben (z. B. Rebound)</button></div>`;
     }
   }
+  if(!root&&p.team==='B'&&play.autoDef){const g=startState(sel.node).guard||{},man=g[p.id],sws=n.switches||[];
+    const defs=play.players.filter(q=>q.team==='B'&&q.id!==p.id&&isVis(q)).sort((a,b)=>a.num-b.num);
+    h+=`<div class="lbl2">Deckt ${man?esc(pn(man)):'niemanden'} · Switch ab diesem Step</div><div class="row">${defs.map(q=>{const on=sws.some(w=>w.includes(p.id)&&w.includes(q.id));
+      return `<button data-pa="switch" data-v="${q.id}" class="${on?'on':''}" title="Gegenspieler mit Verteidiger #${q.num} tauschen">⇄ ${chip(q,true)}</button>`;}).join('')}</div>`;}
   h+='<button class="primary" data-pa="close">✓ Fertig</button>';
   el.innerHTML=h;el.classList.remove('hidden');
   const pos=dispPos()[p.id],wr=$('#canvasWrap').getBoundingClientRect();if(!pos)return;
@@ -1047,6 +1070,8 @@ $('#pop').addEventListener('click',e=>{const b=e.target.closest('[data-pa]');if(
     case 'pass':pushUndo();n.events.push({type:'pass',to:v,delay:0,ph:newPh(n,'ev')});popPid=null;toast('Pass eingetragen');break;
     case 'recv':pushUndo();n.events.push({type:'pass',to:pid,delay:0,ph:newPh(n,'ev')});popPid=null;toast('Pass eingetragen');break;
     case 'shot':pushUndo();defShot=$('#popShot').value;n.events.push({type:'shot',kind:defShot,delay:0,ph:newPh(n,'ev')});popPid=null;toast('Abschluss eingetragen');break;
+    case 'switch':{pushUndo();const sws=n.switches||(n.switches=[]),i=sws.findIndex(w=>w.includes(pid)&&w.includes(v));
+      if(i>=0)sws.splice(i,1);else{n.switches=sws.filter(w=>!w.includes(pid)&&!w.includes(v));n.switches.push([pid,v]);toast('Switch eingetragen');}break;}
     case 'give':pushUndo();n.events.push({type:'give',to:pid,delay:0,ph:newPh(n,'ev')});break;
     default:return;}
   changed();});
@@ -1103,7 +1128,8 @@ function renderSel(){const el=$('#selBox'),p=sel.pid&&P(sel.pid);
 function renderActions(){const el=$('#actList'),n=N(sel.node);if(!dragKey)document.body.classList.remove('dragging');
   if(!n.parent){el.innerHTML='<div class="muted small">Startaufstellung: Spieler per Drag &amp; Drop positionieren, mit Werkzeug „Ball“ den Ballhandler festlegen. Danach „Aufstellung fertig“.</div>';return;}
   const tl=timeline(sel.node),pl=phaseList(n);
-  if(!pl.length){el.innerHTML='<div class="muted small">Noch keine Aktionen. Spieler ziehen = Laufweg · Werkzeug „Pass“ / „Abschluss“ für Ballaktionen.</div>';return;}
+  const swl=(n.switches||[]).map((w,i)=>`<div class="act"><div class="actHead"><b>⇄ Switch</b> ${chip(P(w[0]),true)} ↔ ${chip(P(w[1]),true)}<span class="grow muted small">ab Step-Beginn</span><button class="mini danger" data-delsw="${i}" title="Switch entfernen">✕</button></div></div>`).join('');
+  if(!pl.length&&!swl){el.innerHTML='<div class="muted small">Noch keine Aktionen. Spieler ziehen = Laufweg · Werkzeug „Pass“ / „Abschluss“ für Ballaktionen.</div>';return;}
   const hasPrev=!!N(n.parent).parent;
   const ctl=(key,ph,del)=>{const i=pl.indexOf(ph),alone=phaseCount(n,ph)===1;
     return `<button class="mini" data-shift="-1" data-key="${key}" title="Eine Phase früher"${i>0||!alone?'':' disabled'}>↑</button>`+
@@ -1131,6 +1157,7 @@ function renderActions(){const el=$('#actList'),n=N(sel.node);if(!dragKey)docume
         ${bad?'<span style="color:#fbbf24">⚠ ungültig (kein Ballbesitz)</span>':`<span class="muted">${te.t0!=null?'ab '+te.t0.toFixed(1)+' s':''}</span>`}</div></div>`;});
     h+='</div>';
     h+=`<div class="gap" data-gap="${pi+1}">${pi<pl.length-1?`<span class="split" data-split="${pi}" title="Step nach dieser Phase abschließen – alle folgenden Phasen wandern in einen neuen Step">✂ hier Step teilen</span>`:''}</div>`;});
+  h+=swl;
   h+=`<div class="muted small">Step-Dauer: ${tl.total.toFixed(1)} s · Aktionen einer Phase laufen gleichzeitig, Phasen nacheinander.</div>`;
   el.innerHTML=h;}
 // Delegation Aktionen
@@ -1144,7 +1171,8 @@ $('#actList').addEventListener('change',e=>{const t=e.target,n=N(sel.node),d=t.d
 $('#actList').addEventListener('click',e=>{const sp=e.target.closest('[data-split]');if(sp){splitStep(+sp.dataset.split);return;}
   const b=e.target.closest('button'),n=N(sel.node);
   if(b){const d=b.dataset;
-    if(d.delpath){pushUndo();delete n.paths[d.delpath];compactPhases(n);changed();}
+    if(d.delsw!=null&&d.delsw!==''){pushUndo();n.switches.splice(+d.delsw,1);changed();}
+    else if(d.delpath){pushUndo();delete n.paths[d.delpath];compactPhases(n);changed();}
     else if(d.delev){pushUndo();n.events.splice(+d.delev,1);compactPhases(n);changed();}
     else if(d.shift)shiftAct(d.key,+d.shift);
     else if(d.mv)moveToStep(d.key,d.mv);
@@ -1164,7 +1192,7 @@ $('#actList').addEventListener('dragover',e=>{if(!dragKey)return;const t=dropTar
 $('#actList').addEventListener('drop',e=>{if(!dragKey)return;const t=dropTarget(e);if(!t)return;e.preventDefault();const k=dragKey;dragKey=null;
   document.body.classList.remove('dragging');
   if(t.classList.contains('gap'))dropAct(k,{gap:+t.dataset.gap});else dropAct(k,{ph:+t.dataset.ph});});
-function renderSettings(){$('#autoDef').checked=!!play.autoDef;if(document.activeElement!==$('#blockDelay'))$('#blockDelay').value=play.blockDelay??0.8;$('#blockDelayRow').style.opacity=play.autoDef?1:0.45;$('#court').value=play.court;$('#colA').value=play.colors.A;$('#colB').value=play.colors.B;
+function renderSettings(){$('#autoDef').checked=!!play.autoDef;if(document.activeElement!==$('#blockDelay'))$('#blockDelay').value=play.blockDelay??0.8;$('#blockMode').value=play.blockMode||'delay';$('#blockModeRow').style.opacity=$('#blockDelayRow').style.opacity=play.autoDef?1:0.45;$('#court').value=play.court;$('#colA').value=play.colors.A;$('#colB').value=play.colors.B;
   if(document.activeElement!==$('#nameA'))$('#nameA').value=play.teams.A;if(document.activeElement!==$('#nameB'))$('#nameB').value=play.teams.B;
   $('#addALabel').textContent=play.teams.A;$('#addBLabel').textContent=play.teams.B;
   $('#labelMode').value=play.labelMode||'num';renderRoster();
@@ -1194,6 +1222,7 @@ $('#addA').onclick=()=>addPlayer('A');$('#addB').onclick=()=>addPlayer('B');
 $('#showDef').onchange=e=>{pushUndo();play.showDefense=e.target.checked;changed();};
 $('#autoDef').onchange=e=>{pushUndo();play.autoDef=e.target.checked;changed();toast(play.autoDef?'Verteidiger folgen jetzt automatisch ihrem Gegenspieler':'Automatisches Folgen aus');};
 $('#blockDelay').onchange=e=>{pushUndo();play.blockDelay=clamp(+e.target.value||0,0,3);changed();};
+$('#blockMode').onchange=e=>{pushUndo();play.blockMode=e.target.value;changed();};
 $('#court').onchange=e=>{pushUndo();play.court=e.target.value;cache.clear();resize();changed();};
 $('#colA').oninput=e=>{play.colors.A=e.target.value;save();renderAll();};
 $('#colB').oninput=e=>{play.colors.B=e.target.value;save();renderAll();};
@@ -1242,7 +1271,7 @@ $('#fileIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new Fil
   r.readAsText(f);e.target.value='';};
 function switchPlay(i){save();book.cur=clamp(i,0,book.plays.length-1);play=book.plays[book.cur];applySettings(play,book.settings);
   undoStack=[];redoStack=[];sel={node:play.root,pid:null};popPid=null;stopPlay();playView=false;cache.clear();save();resize();renderAll();}
-function addPlay(){save();const p=defaultPlay();applySettings(p,book.settings);p.name='Spielzug '+(book.plays.length+1);p.autoDef=!!play.autoDef;p.blockDelay=play.blockDelay;book.plays.push(p);switchPlay(book.plays.length-1);toast('Neuer Play angelegt');}
+function addPlay(){save();const p=defaultPlay();applySettings(p,book.settings);p.name='Spielzug '+(book.plays.length+1);p.autoDef=!!play.autoDef;p.blockDelay=play.blockDelay;p.blockMode=play.blockMode;book.plays.push(p);switchPlay(book.plays.length-1);toast('Neuer Play angelegt');}
 function dupPlay(){save();const p=deep(play);p.name=(play.name||'Spielzug')+' (Kopie)';book.plays.splice(book.cur+1,0,p);switchPlay(book.cur+1);toast('Play dupliziert');}
 async function delPlay(){if(!await askConfirm(`Play „${play.name||'Spielzug'}“ löschen? Das kann nicht rückgängig gemacht werden.`,'Löschen'))return;
   book.plays.splice(book.cur,1);if(!book.plays.length){const p=defaultPlay();applySettings(p,book.settings);book.plays.push(p);}
@@ -1339,6 +1368,9 @@ function tasksFor(id,pid){const n=N(id);if(!n.parent||!pid)return [];const tl=ti
     else if(e.type==='pass'&&e.to===pid)out.push({ic:'⇠',txt:'Pass von '+pn(e.from)+' fangen',t:e.t0});
     else if(e.type==='shot'&&e.from===pid)out.push({ic:'★',txt:'Abschluss: '+e.kind,t:e.t0});
     else if(e.type==='give'&&e.to===pid)out.push({ic:'●',txt:'Ball aufnehmen (z. B. Rebound)',t:e.t0});}
+  for(const w of tl.switches||[]){if(w.a===pid)out.push({ic:'⇄',txt:`Switch mit ${pn(w.b)} – du übernimmst ${pn(w.aNew)}`,t:w.t});
+    else if(w.b===pid)out.push({ic:'⇄',txt:`Switch mit ${pn(w.a)} – du übernimmst ${pn(w.bNew)}`,t:w.t});
+    else if(w.by===pid)out.push({ic:'🧱',txt:`Dein Block erzwingt einen Switch (${pn(w.a)} ↔ ${pn(w.b)})`,t:w.t});}
   const bdl=+play.blockDelay||0;
   for(const b of tl.blocks||[]){if(b.def===pid)out.push({ic:'⛔',txt:`Vom Block von ${pn(b.by)} aufgehalten (+${bdl.toFixed(1)} s)`,t:b.t});
     else if(b.by===pid)out.push({ic:'🧱',txt:`Dein Block hält ${pn(b.def)} auf`,t:b.t});}

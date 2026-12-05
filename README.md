@@ -49,7 +49,11 @@ Eine einzelne HTML-Seite (ohne Installation, ohne Server), mit der man Basketbal
 
 * Option „Verteidiger folgen ihrem Gegenspieler (gleiche Nr.)“ (rechts unter „Spieler“, pro Play): Jeder Verteidiger ohne eigenen gezeichneten Laufweg folgt in jedem Step dem Angreifer mit derselben Nummer und bleibt dabei zwischen ihm und dem Korb (Abstand wie in der Startaufstellung, max. 2,5 m). Verteidiger laufen mit 5,4 m/s, also etwas langsamer als ein Sprint. Ein gezeichneter Laufweg hat immer Vorrang.
 * Blocks: Läuft ein folgender Verteidiger in einen anderen Angreifer (z. B. einen Block), bleibt er einmalig für die eingestellte „Verzögerung bei Block / Kollision“ stehen (Standard 0,8 s) und geht danach außen herum. Die Stelle wird orange markiert; ist der Step zu Ende, holt er im nächsten Step weiter auf.
-* In der Spieleransicht erscheinen dazu Aufgaben wie „Gegenspieler #1 folgen“, „Vom Block von #2 aufgehalten (+0.8 s)“ bzw. „Dein Block hält #1 auf“.
+* **Switch:** Wer wen deckt, wird von Step zu Step weitergegeben (Start: gleiche Nummer).
+  * Automatisch: Mit „Bei Block / Kollision: Switchen“ übernimmt der geblockte Verteidiger den Blocksteller und dessen Verteidiger den bisherigen Mann. Gibt es für den Blocksteller keinen Verteidiger, wird stattdessen verzögert.
+  * Manuell: Im Pop-up eines Verteidigers (in einem Step) „⇄ Switch“ mit einem anderen Verteidiger wählen; die beiden tauschen ab Beginn dieses Steps ihre Gegenspieler. Das Pop-up zeigt auch, wen der Verteidiger gerade deckt. Manuelle Switches stehen in der Aktionsliste und lassen sich dort löschen.
+  * Switches werden auf dem Feld mit „⇄ Switch“ markiert.
+* In der Spieleransicht erscheinen dazu Aufgaben wie „Switch mit #2 – du übernimmst #2“, „Dein Block erzwingt einen Switch“, „Gegenspieler #1 folgen“, „Vom Block von #2 aufgehalten (+0.8 s)“ bzw. „Dein Block hält #1 auf“.
 
 ### Phasen: gleichzeitig oder nacheinander
 
