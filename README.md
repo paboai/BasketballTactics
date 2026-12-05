@@ -2,7 +2,8 @@
 
 Eine einzelne HTML-Seite (ohne Installation, ohne Server), mit der man Basketball-Spielzüge in der Draufsicht anlegt, Schritt für Schritt aufbaut, mit Alternativen verzweigt, abspielt und als Video exportiert. Alles ist in Deutsch.
 
-* **Starten:** `index.html` im Browser öffnen (Chrome, Edge oder Firefox).
+* **Online starten:** https://paboai.github.io/BasketballTactics/
+* **Lokal starten:** `index.html` im Browser öffnen (Chrome, Edge oder Firefox).
 * **Quelldatei:** `index.html` – eine Datei, HTML + CSS + JavaScript, keine externen Bibliotheken.
 
 ## Arbeitsablauf
