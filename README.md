@@ -17,6 +17,15 @@ Eine einzelne HTML-Seite (ohne Installation, ohne Server), mit der man Basketbal
 * **Eigene Position:** Mit „Ich bin …“ wählt der Spieler seine Nummer. Seine Laufwege und Aktionen werden gelb hervorgehoben, alles andere wird abgeschwächt, und rechts bzw. unten steht pro Step eine Liste seiner Aufgaben (z. B. „Pass von #1 fangen“, „Laufen – Sprint, am Ende Block stellen“, „Abschluss: Dreier“) mit Zeitpunkt.
 * Die Spieleransicht speichert das geladene Playbook und die gewählte Position im Browser des Spielers; das Playbook des Trainers im Editor bleibt davon unberührt.
 
+### Beispiel-Playbook
+
+[`beispiele/beispiel-playbook.json`](beispiele/beispiel-playbook.json) enthält zwei fertige Plays zum Ausprobieren:
+
+- **Pick & Roll** mit zwei Varianten: *Roll* (Pass auf den Center, Korbleger) oder *Pull-up* (Wurf des Aufbauspielers)
+- **Give & Go**: Pass, Cut zum Korb, Rückpass, Korbleger
+
+Die Verteidigung folgt dabei automatisch (Block-Verzögerung ist aktiv). Datei herunterladen und in der Spieleransicht über **Playbook laden** öffnen oder im Editor importieren.
+
 ## Bedienung
 
 * **Einfache Ansicht (Standard):** Nur die wichtigsten Knöpfe sind sichtbar. Weitere Funktionen (Werkzeugleiste, Phasen-Details, Verzögerungen, Legende, Tastenkürzel usw.) lassen sich unter ⚙ bzw. rechts mit „Erweiterte Funktionen anzeigen“ einblenden.
