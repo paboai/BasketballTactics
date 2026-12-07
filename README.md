@@ -26,6 +26,14 @@ Eine einzelne HTML-Seite (ohne Installation, ohne Server), mit der man Basketbal
 
 Die Verteidigung folgt dabei automatisch (Block-Verzögerung ist aktiv). Datei herunterladen und in der Spieleransicht über **Playbook laden** öffnen oder im Editor importieren.
 
+### Optional: Playbook mit Passwort per Link teilen
+
+1. Im Editor auf **🔒 Export mit Passwort** klicken, Passwort zweimal eingeben → verschlüsselte JSON-Datei (AES-256, im Browser verschlüsselt).
+2. Datei in den Ordner `playbooks/` dieses Repos hochladen, z. B. als `playbooks/team.json`.
+3. Link teilen: `https://paboai.github.io/BasketballTactics/#spieler&pb=team` – beim Öffnen wird nach dem Passwort gefragt.
+
+Verschlüsselte Dateien lassen sich auch ganz normal über **Playbook laden** oder den Import öffnen. Ohne Passwort ist der Inhalt nicht lesbar; das Passwort wird nirgends gespeichert.
+
 ## Bedienung
 
 * **Einfache Ansicht (Standard):** Nur die wichtigsten Knöpfe sind sichtbar. Weitere Funktionen (Werkzeugleiste, Phasen-Details, Verzögerungen, Legende, Tastenkürzel usw.) lassen sich unter ⚙ bzw. rechts mit „Erweiterte Funktionen anzeigen“ einblenden.

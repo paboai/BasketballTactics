@@ -240,6 +240,9 @@ body.viewerMode>header,body.viewerMode>main{display:none!important}
       <button id="bImport2" title="Playbook oder Play aus JSON-Datei laden">⤒ Import</button>
       <button id="bExport2" title="Ganzes Playbook als JSON speichern">⤓ Export</button>
     </div>
+    <div class="btnRow">
+      <button id="bExportPw" title="Optional: Playbook verschlüsselt speichern – zum Öffnen wird ein Passwort benötigt">🔒 Export mit Passwort</button>
+    </div>
     <h3>Ablauf (Steps &amp; Alternativen)</h3>
     <div id="tree"></div>
     <div class="btnCol">
@@ -444,7 +447,8 @@ body.viewerMode>header,body.viewerMode>main{display:none!important}
 </div>
 <div id="confirmModal" class="modal hidden">
   <div class="box" style="display:block;width:min(420px,92vw)">
-    <div id="cfMsg" style="font-size:14px;margin-bottom:16px"></div>
+    <div id="cfMsg" style="font-size:14px;margin-bottom:16px;white-space:pre-line"></div>
+    <input id="cfInput" type="password" autocomplete="off" class="hidden" style="width:100%;margin-bottom:14px">
     <div class="btnRow" id="cfBtns" style="justify-content:flex-end"></div>
   </div>
 </div>
@@ -1248,20 +1252,48 @@ async function saveFile(name,data){
   const blob=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(blob);
   const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true;}
 // Eigener Bestätigungsdialog (confirm() ist im Artefakt-Viewer gesperrt)
-function askChoice(msg,btns){return new Promise(res=>{const m=$('#confirmModal'),row=$('#cfBtns');$('#cfMsg').textContent=msg;row.innerHTML='';
-  const done=v=>{m.classList.add('hidden');document.removeEventListener('keydown',key,true);res(v);};
+function askChoice(msg,btns,inp){return new Promise(res=>{const m=$('#confirmModal'),row=$('#cfBtns'),ti=$('#cfInput');$('#cfMsg').textContent=msg;row.innerHTML='';
+  ti.classList.toggle('hidden',!inp);ti.value='';ti.placeholder=inp||'';
+  const done=v=>{m.classList.add('hidden');if(inp&&v!=null&&v!==false)v={value:v,text:ti.value};ti.value='';document.removeEventListener('keydown',key,true);res(v);};
   const key=e=>{if(e.key==='Escape'){e.stopPropagation();done(null);}else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();const p=btns.find(b=>b.primary);done(p?p.value:null);}};
   for(const b of btns){const el=document.createElement('button');el.textContent=b.label;if(b.primary)el.className='primary';else if(b.danger)el.className='danger';el.onclick=()=>done(b.value);row.appendChild(el);}
-  m.classList.remove('hidden');document.addEventListener('keydown',key,true);const f=row.querySelector('.primary');if(f)f.focus();});}
+  m.classList.remove('hidden');document.addEventListener('keydown',key,true);const f=inp?ti:row.querySelector('.primary');if(f)f.focus();});}
+function askPassword(msg,ok='OK'){return askChoice(msg,[{label:'Abbrechen',value:null},{label:ok,value:true,primary:true}],'Passwort').then(r=>r?r.text:null);}
+/* ---- Optionale Verschlüsselung (AES-GCM, Schlüssel per PBKDF2 aus dem Passwort) ---- */
+const ENC_FMT='bbt-playbook-enc',ENC_ITER=250000;
+const b64e=u=>{let s='';const a=new Uint8Array(u);for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(s);};
+const b64d=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function encKey(pw,salt,iter){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+async function encryptBook(obj,pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},await encKey(pw,salt,ENC_ITER),new TextEncoder().encode(JSON.stringify(obj)));
+  return {format:ENC_FMT,v:1,kdf:'PBKDF2-SHA256',iter:ENC_ITER,salt:b64e(salt),iv:b64e(iv),data:b64e(data)};}
+async function decryptBook(o,pw){const key=await encKey(pw,b64d(o.salt),o.iter||ENC_ITER);
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(o.iv)},key,b64d(o.data));return JSON.parse(new TextDecoder().decode(plain));}
+const isEnc=o=>!!(o&&o.format===ENC_FMT&&o.data);
+// JSON-Text → Playbook; fragt bei verschlüsselten Dateien nach dem Passwort. null = abgebrochen
+async function readBook(text){const o=JSON.parse(text);if(!isEnc(o))return parseBook(o);
+  if(!(window.crypto&&crypto.subtle)){toast('Entschlüsseln ist hier nicht möglich (Browser ohne Web-Crypto).');return null;}
+  let msg='🔒 Dieses Playbook ist mit einem Passwort geschützt.';
+  for(;;){const pw=await askPassword(msg,'Öffnen');if(pw==null)return null;
+    try{return parseBook(await decryptBook(o,pw));}catch(e){msg='❌ Falsches Passwort – bitte erneut versuchen.';}}}
 function askConfirm(msg,okLabel='OK'){return askChoice(msg,[{label:'Abbrechen',value:false},{label:okLabel,value:true,primary:true}]).then(v=>!!v);}
 function bookExport(){save();return {format:'bbt-playbook',v:2,name:book.name,exported:new Date().toISOString(),settings:book.settings,plays:book.plays};}
 async function doExport(){const ok=await saveFile(slug(book.name)+'.json',JSON.stringify(bookExport(),null,1));
   if(ok)toast(`Playbook exportiert: ${book.plays.length} Play${book.plays.length===1?'':'s'} inkl. Namen und Einstellungen`);}
 $('#bExport').onclick=doExport;$('#bExport2').onclick=doExport;
+async function doExportPw(){if(!(window.crypto&&crypto.subtle)){toast('Verschlüsseln ist hier nicht möglich (Browser ohne Web-Crypto).');return;}
+  const pw=await askPassword('🔒 Playbook verschlüsselt exportieren.\nOhne dieses Passwort lässt sich die Datei nicht öffnen – gut merken!','Weiter');if(pw==null)return;
+  if(pw.length<4){toast('Bitte ein Passwort mit mindestens 4 Zeichen wählen.');return;}
+  const pw2=await askPassword('Passwort zur Bestätigung wiederholen:','Exportieren');if(pw2==null)return;
+  if(pw2!==pw){toast('Die Passwörter stimmen nicht überein.');return;}
+  const enc=await encryptBook(bookExport(),pw);const ok=await saveFile(slug(book.name)+'.json',JSON.stringify(enc));
+  if(ok)toast('Verschlüsseltes Playbook exportiert');}
+$('#bExportPw').onclick=doExportPw;
 $('#bImport').onclick=$('#bImport2').onclick=()=>$('#fileIn').click();
 $('#fileIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
-  r.onload=async()=>{let nb;try{nb=parseBook(JSON.parse(r.result));}catch(err){toast('Datei konnte nicht gelesen werden – ist das ein exportiertes Playbook (JSON)?');return;}
-    const n=nb.plays.length;
+  r.onload=async()=>{let nb;try{nb=await readBook(r.result);}catch(err){toast('Datei konnte nicht gelesen werden – ist das ein exportiertes Playbook (JSON)?');return;}
+    if(!nb)return;const n=nb.plays.length;
     const c=await askChoice(`„${nb.name}“ enthält ${n} Play${n===1?'':'s'}. Zum aktuellen Playbook hinzufügen oder das aktuelle Playbook ersetzen?`,
       [{label:'Abbrechen',value:null},{label:'Ersetzen',value:'rep',danger:true},{label:'Hinzufügen',value:'add',primary:true}]);
     if(!c)return;save();
@@ -1349,7 +1381,14 @@ function vEditorHasContent(){return !!book&&book.plays.some(p=>Object.keys(p.nod
 function vFromEditor(){save();vw.book=parseBook({format:'bbt-playbook',...deep({name:book.name,settings:book.settings,plays:book.plays})});vw.pi=book.cur;vSave();}
 function goViewer(){vFromEditor();try{location.hash='spieler';}catch(e){}if(!viewerMode)enterViewer();}
 function goEditor(){try{history.replaceState(null,'',location.pathname+location.search);}catch(e){try{location.hash='';}catch(e2){}}if(viewerMode)leaveViewer();}
-function applyRoute(){const want=location.hash==='#spieler';if(want&&!viewerMode)enterViewer();else if(!want&&viewerMode)leaveViewer();}
+function routeParams(){const h=location.hash.replace(/^#/,'');const [p,q]=h.split(/[?&](.*)/s);return {view:p==='spieler',q:new URLSearchParams(q||'')};}
+function applyRoute(){const r=routeParams();if(r.view&&!viewerMode)enterViewer();else if(!r.view&&viewerMode)leaveViewer();
+  const pb=r.view&&r.q.get('pb');if(pb&&pb!==vw.urlLoaded)vLoadUrl(pb);}
+// Optional: Playbook per Link laden – #spieler&pb=NAME lädt playbooks/NAME.json (oder eine volle https-URL)
+async function vLoadUrl(pb){vw.urlLoaded=pb;const url=/^https:\/\//.test(pb)?pb:'playbooks/'+encodeURIComponent(pb.replace(/\.json$/,''))+'.json';
+  let text;try{const res=await fetch(url,{cache:'no-cache'});if(!res.ok)throw 0;text=await res.text();}catch(e){toast('Playbook „'+pb+'“ konnte nicht geladen werden.');return;}
+  let nb;try{nb=await readBook(text);}catch(e){toast('Die Datei ist kein gültiges Playbook.');return;}
+  if(!nb){vRenderAll();return;}vw.book=nb;vw.pi=0;vSelectPlay(0);toast(`„${nb.name}“ geladen – ${nb.plays.length} Play${nb.plays.length===1?'':'s'}`);}
 function enterViewer(){stopPlay();playView=false;popPid=null;viewerMode=true;document.body.classList.add('viewerMode');document.body.classList.remove('showLeft','showRight');
   $('#viewer').classList.remove('hidden');if(!vw.book)vRestore();$('#vFromEditor').classList.toggle('hidden',!vEditorHasContent());vSelectPlay(vw.pi);}
 function leaveViewer(){vw.playing=false;viewerMode=false;focusPid=null;document.body.classList.remove('viewerMode');$('#viewer').classList.add('hidden');
@@ -1425,8 +1464,8 @@ function vRepeat(){if(!vw.book)return;const bt=branchTimes();if(!bt.steps.length
 function vKey(e){if(!$('#confirmModal').classList.contains('hidden'))return;const k=e.key;
   if(k===' '){e.preventDefault();vToggle();}else if(k==='ArrowRight'){e.preventDefault();vNextStep();}else if(k==='ArrowLeft'){e.preventDefault();vPrevStep();}}
 function vLoadFile(f){if(!f)return;const r=new FileReader();
-  r.onload=()=>{try{vw.book=parseBook(JSON.parse(r.result));}catch(err){toast('Datei konnte nicht gelesen werden – ist das ein exportiertes Playbook (JSON)?');return;}
-    vw.pi=0;vSelectPlay(0);toast(`„${vw.book.name}“ geladen – ${vw.book.plays.length} Play${vw.book.plays.length===1?'':'s'}`);};
+  r.onload=async()=>{let nb;try{nb=await readBook(r.result);}catch(err){toast('Datei konnte nicht gelesen werden – ist das ein exportiertes Playbook (JSON)?');return;}
+    if(!nb)return;vw.book=nb;vw.pi=0;vSelectPlay(0);toast(`„${vw.book.name}“ geladen – ${vw.book.plays.length} Play${vw.book.plays.length===1?'':'s'}`);};
   r.readAsText(f);}
 $('#vLoad').onclick=$('#vLoad2').onclick=()=>$('#vFile').click();
 $('#vFile').onchange=e=>{vLoadFile(e.target.files[0]);e.target.value='';};
